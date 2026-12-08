@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import {
   ACESSO_TESTE,
-  MOSTRAR_ACESSO_TESTE,
   autenticar,
   carregarSessao,
   carregarTemaLogin,
@@ -13,9 +12,7 @@ import {
   salvarSessao,
 } from "../lib/autenticacao";
 import type { Sessao, TemaLogin } from "../lib/autenticacao";
-
-const MAX_TENTATIVAS = 5;
-const BLOQUEIO_SEGUNDOS = 30;
+import { ConfigLogin, linkContato, carregarConfigLogin } from "../lib/configLogin";
 
 function estiloDoTema(tema: TemaLogin) {
   const estilo: Record<string, string> = {};
@@ -39,32 +36,91 @@ function estiloDoTema(tema: TemaLogin) {
   }
 
   if (tema.corTextoCampos) estilo["--cor-campo"] = tema.corTextoCampos;
-  if (tema.corFundo) estilo.backgroundColor = tema.corFundo;
 
   return estilo as unknown as CSSProperties;
+}
+
+function estiloDoPainel(login: ConfigLogin): CSSProperties {
+  const estilo: CSSProperties = { color: login.corTextoPainel };
+
+  if (login.fundoPainel === "cor") {
+    estilo.background = login.corPainel;
+  } else if (login.fundoPainel === "primaria") {
+    estilo.background = "var(--color-purple-600, #9333ea)";
+  } else if (login.fundoPainel === "imagem" && login.imagemFundo) {
+    estilo.backgroundImage = `url(${login.imagemFundo})`;
+    estilo.backgroundSize = "cover";
+    estilo.backgroundPosition = "center";
+    estilo.backgroundColor = "var(--color-purple-600, #9333ea)";
+  } else {
+    estilo.background = `linear-gradient(${login.anguloDegrade}deg, var(--color-fuchsia-600, #c026d3), var(--color-purple-600, #9333ea))`;
+  }
+
+  return estilo;
 }
 
 const classeCampo =
   "w-full min-w-0 rounded-xl border border-slate-300 bg-white px-4 py-3 text-[color:var(--cor-campo,#5e6278)] outline-none placeholder:text-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 disabled:cursor-not-allowed disabled:bg-slate-100";
 
-function TelaLogin({
+export function TelaLogin({
   tema,
+  login,
+  previa = false,
   aoEntrar,
 }: {
   tema: TemaLogin;
-  aoEntrar: (sessao: Sessao) => void;
+  login: ConfigLogin;
+  previa?: boolean;
+  aoEntrar?: (sessao: Sessao) => void;
 }) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const [compacto, setCompacto] = useState(false);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [manterConectado, setManterConectado] = useState(true);
+  const [manterConectado, setManterConectado] = useState(
+    login.manterConectadoPadrao
+  );
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [tentativas, setTentativas] = useState(0);
   const [segundosRestantes, setSegundosRestantes] = useState(0);
+  const [avisoSenha, setAvisoSenha] = useState(false);
 
   const estilo = useMemo(() => estiloDoTema(tema), [tema]);
+  const estiloPainel = useMemo(() => estiloDoPainel(login), [login]);
   const bloqueado = segundosRestantes > 0;
+
+  const nomeFinal = login.nomePersonalizado.trim() || tema.nome;
+  const sloganFinal = login.sloganPersonalizado.trim() || tema.slogan;
+  const logoFinal = login.usarLogoEmpresa ? tema.logo : login.logoPersonalizada;
+  const destaques = login.destaques
+    .split("\n")
+    .map((linha) => linha.trim())
+    .filter(Boolean);
+  const contatos = [tema.telefone, tema.email, tema.instagram, tema.site].filter(
+    Boolean
+  );
+  const linkSuporte = linkContato(login.contatoSuporte);
+
+  useEffect(() => {
+    setManterConectado(login.manterConectadoPadrao);
+  }, [login.manterConectadoPadrao]);
+
+  useEffect(() => {
+    const elemento = raiz.current;
+
+    if (!elemento) return;
+
+    const medir = () => setCompacto(elemento.clientWidth < 900);
+
+    medir();
+
+    const observador = new ResizeObserver(medir);
+    observador.observe(elemento);
+
+    return () => observador.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!bloqueado) return;
@@ -79,7 +135,7 @@ function TelaLogin({
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
 
-    if (bloqueado || carregando) return;
+    if (previa || bloqueado || carregando) return;
 
     setErro("");
 
@@ -96,15 +152,15 @@ function TelaLogin({
 
     if (resultado.ok) {
       salvarSessao(resultado.sessao, manterConectado);
-      aoEntrar(resultado.sessao);
+      aoEntrar?.(resultado.sessao);
       return;
     }
 
     const proximas = tentativas + 1;
 
-    if (proximas >= MAX_TENTATIVAS) {
+    if (proximas >= login.maxTentativas) {
       setTentativas(0);
-      setSegundosRestantes(BLOQUEIO_SEGUNDOS);
+      setSegundosRestantes(login.bloqueioSegundos);
       setErro("Muitas tentativas. Aguarde para tentar novamente.");
     } else {
       setTentativas(proximas);
@@ -114,75 +170,183 @@ function TelaLogin({
     setSenha("");
   }
 
-  return (
-    <div
-      style={estilo}
-      className="grid min-h-screen bg-slate-100 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
-    >
-      <div
-        className={`flex flex-col justify-center gap-6 p-8 text-white lg:p-16 ${
-          tema.cabecalhoGradiente
-            ? "bg-gradient-to-br from-fuchsia-600 to-purple-600"
-            : "bg-purple-600"
-        }`}
-      >
-        {tema.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={tema.logo}
-            alt={tema.nome}
-            className="h-20 w-20 rounded-2xl bg-white object-contain p-2 shadow-lg"
-          />
-        ) : (
-          <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/20 text-3xl font-bold">
-            {tema.nome.trim().charAt(0).toUpperCase() || "L"}
-          </span>
-        )}
+  function renderMarca(dentroDoCartao: boolean) {
+    const alinhar = {
+      esquerda: "items-start text-left",
+      centro: "items-center text-center",
+      direita: "items-end text-right",
+    }[login.alinhamentoMarca];
 
-        <div>
-          <h1 className="text-3xl font-bold md:text-4xl">{tema.nome}</h1>
-          {tema.slogan ? (
-            <p className="mt-3 max-w-md text-fuchsia-100">{tema.slogan}</p>
-          ) : null}
-        </div>
+    const tamanhoNome = {
+      pequeno: "text-xl",
+      medio: "text-3xl",
+      grande: "text-4xl",
+      gigante: "text-5xl",
+    }[login.tamanhoNome];
+
+    const forma = {
+      livre: "",
+      quadrada: "rounded-none",
+      arredondada: "rounded-2xl",
+      circular: "rounded-full",
+    }[login.formaLogo];
+
+    const circular = login.formaLogo === "circular";
+    const moldura = login.fundoBrancoLogo ? "bg-white p-2 shadow-lg" : "";
+    const temTexto =
+      login.mostrarNome || (login.mostrarSlogan && Boolean(sloganFinal));
+
+    if (!login.mostrarLogo && !temTexto) return null;
+
+    return (
+      <div className={`flex w-full flex-col gap-4 ${alinhar}`}>
+        {login.mostrarLogo ? (
+          logoFinal ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoFinal}
+              alt={nomeFinal}
+              style={{
+                height: login.tamanhoLogo,
+                width: circular ? login.tamanhoLogo : "auto",
+              }}
+              className={`max-w-full ${
+                circular ? "object-cover" : "object-contain"
+              } ${forma} ${moldura}`}
+            />
+          ) : (
+            <span
+              style={{
+                height: login.tamanhoLogo,
+                width: login.tamanhoLogo,
+                fontSize: login.tamanhoLogo * 0.45,
+              }}
+              className={`flex items-center justify-center font-bold ${
+                forma || "rounded-2xl"
+              } ${
+                dentroDoCartao
+                  ? "bg-slate-100 text-slate-600"
+                  : "bg-white/20"
+              }`}
+            >
+              {nomeFinal.trim().charAt(0).toUpperCase() || "L"}
+            </span>
+          )
+        ) : null}
+
+        {temTexto ? (
+          <div>
+            {login.mostrarNome ? (
+              <h1
+                className={`font-bold ${tamanhoNome} ${
+                  dentroDoCartao ? "text-slate-900" : ""
+                }`}
+              >
+                {nomeFinal}
+              </h1>
+            ) : null}
+            {login.mostrarSlogan && sloganFinal ? (
+              <p
+                className={`mt-2 max-w-md ${
+                  dentroDoCartao ? "text-slate-500" : "opacity-85"
+                }`}
+              >
+                {sloganFinal}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
+    );
+  }
 
-      <div className="flex items-center justify-center p-6 lg:p-12">
-        <form
-          onSubmit={enviar}
-          className="w-full max-w-md rounded-3xl bg-white p-8 shadow-lg"
-        >
-          <h2 className="text-2xl font-bold text-slate-900">Entrar</h2>
+  function renderExtras() {
+    const alinhar = {
+      esquerda: "items-start text-left",
+      centro: "items-center text-center",
+      direita: "items-end text-right",
+    }[login.alinhamentoMarca];
+
+    const mostrarLista = login.mostrarDestaques && destaques.length > 0;
+    const mostrarContatos = login.mostrarContatos && contatos.length > 0;
+
+    if (!mostrarLista && !mostrarContatos) return null;
+
+    return (
+      <div className={`flex w-full flex-col gap-4 ${alinhar}`}>
+        {mostrarLista ? (
+          <ul className="space-y-2 text-sm">
+            {destaques.map((linha) => (
+              <li key={linha}>✓ {linha}</li>
+            ))}
+          </ul>
+        ) : null}
+
+        {mostrarContatos ? (
+          <div className="space-y-1 text-xs opacity-85">
+            {contatos.map((contato) => (
+              <p key={contato}>{contato}</p>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderFormulario() {
+    const cartaoClasse =
+      login.estiloCartao === "vidro"
+        ? "bg-white/80 shadow-xl backdrop-blur"
+        : "bg-white shadow-lg";
+
+    return (
+      <form
+        onSubmit={enviar}
+        style={{ maxWidth: login.larguraCartao }}
+        className={`w-full rounded-3xl p-8 ${cartaoClasse}`}
+      >
+        {login.layout === "centralizado" ? (
+          <div className="mb-6">{renderMarca(true)}</div>
+        ) : null}
+
+        <h2 className="text-2xl font-bold text-slate-900">
+          {login.tituloFormulario}
+        </h2>
+        {login.subtituloFormulario ? (
           <p className="mt-1 text-sm text-slate-500">
-            Acesse com seu e-mail e senha.
+            {login.subtituloFormulario}
           </p>
+        ) : null}
 
-          <div className="mt-6 grid gap-4">
-            <label className="grid gap-1 text-sm font-medium text-slate-700">
-              E-mail
+        <div className="mt-6 grid gap-4">
+          <label className="grid gap-1 text-sm font-medium text-slate-700">
+            {login.rotuloEmail}
+            <input
+              type="email"
+              autoComplete="username"
+              value={email}
+              disabled={carregando}
+              onChange={(evento) => setEmail(evento.target.value)}
+              placeholder={login.placeholderEmail}
+              className={classeCampo}
+            />
+          </label>
+
+          <label className="grid gap-1 text-sm font-medium text-slate-700">
+            {login.rotuloSenha}
+            <span className="relative block">
               <input
-                type="email"
-                autoComplete="username"
-                value={email}
+                type={mostrarSenha ? "text" : "password"}
+                autoComplete="current-password"
+                value={senha}
                 disabled={carregando}
-                onChange={(evento) => setEmail(evento.target.value)}
-                placeholder="voce@empresa.com"
-                className={classeCampo}
+                onChange={(evento) => setSenha(evento.target.value)}
+                placeholder={login.placeholderSenha}
+                className={`${classeCampo} ${
+                  login.mostrarAlternarSenha ? "pr-24" : ""
+                }`}
               />
-            </label>
-
-            <label className="grid gap-1 text-sm font-medium text-slate-700">
-              Senha
-              <span className="relative block">
-                <input
-                  type={mostrarSenha ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={senha}
-                  disabled={carregando}
-                  onChange={(evento) => setSenha(evento.target.value)}
-                  placeholder="Sua senha"
-                  className={`${classeCampo} pr-20`}
-                />
+              {login.mostrarAlternarSenha ? (
                 <button
                   type="button"
                   onClick={() => setMostrarSenha((atual) => !atual)}
@@ -190,58 +354,209 @@ function TelaLogin({
                 >
                   {mostrarSenha ? "Ocultar" : "Mostrar"}
                 </button>
-              </span>
-            </label>
+              ) : null}
+            </span>
+          </label>
 
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <input
-                type="checkbox"
-                checked={manterConectado}
-                onChange={(evento) => setManterConectado(evento.target.checked)}
-                className="h-4 w-4 accent-purple-600"
-              />
-              Manter conectado neste dispositivo
-            </label>
+          {login.mostrarManterConectado || login.mostrarEsqueciSenha ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {login.mostrarManterConectado ? (
+                <label className="flex items-center gap-2 text-sm text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={manterConectado}
+                    onChange={(evento) =>
+                      setManterConectado(evento.target.checked)
+                    }
+                    className="h-4 w-4 accent-purple-600"
+                  />
+                  {login.textoManterConectado}
+                </label>
+              ) : (
+                <span />
+              )}
 
-            {erro ? (
-              <p
-                role="alert"
-                className="rounded-xl bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700"
-              >
-                {erro}
-                {bloqueado ? ` (${segundosRestantes}s)` : ""}
-              </p>
-            ) : null}
-
-            <button
-              type="submit"
-              disabled={carregando || bloqueado}
-              className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {carregando ? "Entrando..." : "Entrar"}
-            </button>
-          </div>
-
-          {MOSTRAR_ACESSO_TESTE ? (
-            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-              <p className="font-semibold">Acesso de teste</p>
-              <p className="mt-1">E-mail: {ACESSO_TESTE.email}</p>
-              <p>Senha: {ACESSO_TESTE.senha}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(ACESSO_TESTE.email);
-                  setSenha(ACESSO_TESTE.senha);
-                  setErro("");
-                }}
-                className="mt-2 rounded-lg bg-amber-100 px-3 py-1 font-semibold hover:bg-amber-200"
-              >
-                Preencher automaticamente
-              </button>
+              {login.mostrarEsqueciSenha ? (
+                <button
+                  type="button"
+                  onClick={() => setAvisoSenha((atual) => !atual)}
+                  className="text-sm font-semibold text-purple-700 hover:text-purple-800"
+                >
+                  Esqueci a senha
+                </button>
+              ) : null}
             </div>
           ) : null}
-        </form>
+
+          {avisoSenha && login.mostrarEsqueciSenha ? (
+            <p className="rounded-xl bg-sky-50 px-4 py-2 text-sm text-sky-800">
+              {login.mensagemEsqueciSenha}
+            </p>
+          ) : null}
+
+          {erro ? (
+            <p
+              role="alert"
+              className="rounded-xl bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700"
+            >
+              {erro}
+              {bloqueado ? ` (${segundosRestantes}s)` : ""}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={carregando || bloqueado}
+            className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {carregando ? "Entrando..." : login.textoBotao}
+          </button>
+
+          {login.mostrarSuporte && login.textoSuporte ? (
+            linkSuporte ? (
+              <a
+                href={linkSuporte}
+                target="_blank"
+                rel="noreferrer"
+                className="text-center text-sm font-semibold text-purple-700 hover:text-purple-800"
+              >
+                {login.textoSuporte}
+              </a>
+            ) : (
+              <p className="text-center text-sm text-slate-500">
+                {login.textoSuporte}
+              </p>
+            )
+          ) : null}
+        </div>
+
+        {login.mostrarAcessoTeste ? (
+          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+            <p className="font-semibold">Acesso de teste</p>
+            <p className="mt-1">E-mail: {ACESSO_TESTE.email}</p>
+            <p>Senha: {ACESSO_TESTE.senha}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail(ACESSO_TESTE.email);
+                setSenha(ACESSO_TESTE.senha);
+                setErro("");
+              }}
+              className="mt-2 rounded-lg bg-amber-100 px-3 py-1 font-semibold hover:bg-amber-200"
+            >
+              Preencher automaticamente
+            </button>
+          </div>
+        ) : null}
+      </form>
+    );
+  }
+
+  const rodape =
+    login.mostrarRodape && login.textoRodape ? (
+      <p className="text-center text-xs opacity-80">
+        {tema.nome} • {login.textoRodape}
+      </p>
+    ) : null;
+
+  const alturaClasse = previa ? "h-full" : "min-h-screen";
+  const fundoPagina: CSSProperties = login.corFundoPagina
+    ? { backgroundColor: login.corFundoPagina }
+    : tema.corFundo
+      ? { backgroundColor: tema.corFundo }
+      : {};
+
+  const sobreposicao =
+    login.fundoPainel === "imagem" && login.imagemFundo ? (
+      <div
+        className="absolute inset-0"
+        style={{
+          background: "var(--color-purple-600, #9333ea)",
+          opacity: login.sobreposicaoImagem / 100,
+        }}
+      />
+    ) : null;
+
+  if (login.layout === "centralizado") {
+    const justificar = {
+      esquerda: "items-start",
+      centro: "items-center",
+      direita: "items-end",
+    }[login.posicaoFormulario];
+
+    return (
+      <div
+        ref={raiz}
+        style={{ ...estilo, ...estiloPainel }}
+        className={`relative w-full overflow-hidden ${alturaClasse}`}
+      >
+        {sobreposicao}
+        <div
+          className={`relative flex flex-col justify-center gap-6 p-6 ${alturaClasse} ${
+            compacto ? "items-center" : justificar
+          } ${compacto ? "" : "px-6 md:px-20"}`}
+        >
+          {renderFormulario()}
+          <div className="w-full max-w-md">{renderExtras()}</div>
+          {rodape}
+        </div>
       </div>
+    );
+  }
+
+  const formularioEsquerda = login.posicaoFormulario === "esquerda";
+  const colunaFormulario = (
+    <div
+      key="formulario"
+      style={fundoPagina}
+      className="flex flex-col items-center justify-center gap-6 bg-slate-100 p-6 text-slate-500"
+    >
+      {renderFormulario()}
+      {rodape}
+    </div>
+  );
+
+  const painel = (
+    <div
+      key="painel"
+      style={estiloPainel}
+      className={`relative flex flex-col justify-center gap-8 ${
+        compacto ? "p-8" : "p-16"
+      }`}
+    >
+      {sobreposicao}
+      <div className="relative flex flex-col gap-8">
+        {renderMarca(false)}
+        {renderExtras()}
+      </div>
+    </div>
+  );
+
+  const ocultarPainel = compacto && login.ocultarPainelNoCelular;
+  const colunas = formularioEsquerda
+    ? `minmax(0,${100 - login.larguraPainel}fr) minmax(0,${login.larguraPainel}fr)`
+    : `minmax(0,${login.larguraPainel}fr) minmax(0,${100 - login.larguraPainel}fr)`;
+
+  return (
+    <div
+      ref={raiz}
+      style={{ ...estilo, ...fundoPagina }}
+      className={`w-full overflow-hidden bg-slate-100 ${alturaClasse}`}
+    >
+      {compacto ? (
+        <div className={`flex flex-col ${alturaClasse}`}>
+          {ocultarPainel ? null : painel}
+          <div className="flex-1">{colunaFormulario}</div>
+        </div>
+      ) : (
+        <div
+          className={`grid ${alturaClasse}`}
+          style={{ gridTemplateColumns: colunas }}
+        >
+          {formularioEsquerda ? colunaFormulario : painel}
+          {formularioEsquerda ? painel : colunaFormulario}
+        </div>
+      )}
     </div>
   );
 }
@@ -252,29 +567,32 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
   );
   const [sessao, setSessao] = useState<Sessao | null>(null);
   const [tema, setTema] = useState<TemaLogin | null>(null);
+  const [login, setLogin] = useState<ConfigLogin | null>(null);
 
   useEffect(() => {
     const atual = carregarSessao();
 
     setTema(carregarTemaLogin());
+    setLogin(carregarConfigLogin());
     setSessao(atual);
     setEstado(atual ? "autenticado" : "login");
   }, []);
 
   useEffect(() => {
-    if (estado === "login" && tema) {
-      document.title = `Entrar - ${tema.nome}`;
+    if (estado === "login" && tema && login) {
+      document.title = login.tituloAba.replace("{empresa}", tema.nome);
     }
-  }, [estado, tema]);
+  }, [estado, tema, login]);
 
   function sair() {
     encerrarSessao();
     setTema(carregarTemaLogin());
+    setLogin(carregarConfigLogin());
     setSessao(null);
     setEstado("login");
   }
 
-  if (estado === "carregando" || !tema) {
+  if (estado === "carregando" || !tema || !login) {
     return <div className="min-h-screen bg-slate-100" />;
   }
 
@@ -282,6 +600,7 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
     return (
       <TelaLogin
         tema={tema}
+        login={login}
         aoEntrar={(nova) => {
           setSessao(nova);
           setEstado("autenticado");

@@ -3,10 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toBlob } from "html-to-image";
 import CampoNumero from "./components/CampoNumero";
+import ConfiguracaoLogin from "./components/ConfiguracaoLogin";
 
 type Modalidade = "varejo" | "atacado";
 type TipoCompra = "unitario" | "atacado";
-type FormaPagamento = "Dinheiro" | "Pix" | "Cartão de débito" | "Cartão de crédito";
+type FormaPagamento =
+  | "Dinheiro"
+  | "Pix"
+  | "Cartão de débito"
+  | "Cartão de crédito";
 type CamposAtivos = Record<string, boolean>;
 
 type Fornecedor = {
@@ -263,7 +268,10 @@ function lerImagem(arquivo: File, maximo = 480): Promise<string> {
       const imagem = new Image();
 
       imagem.onload = () => {
-        const escala = Math.min(1, maximo / Math.max(imagem.width, imagem.height));
+        const escala = Math.min(
+          1,
+          maximo / Math.max(imagem.width, imagem.height),
+        );
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(imagem.width * escala));
         canvas.height = Math.max(1, Math.round(imagem.height * escala));
@@ -318,7 +326,7 @@ function precoProduto(produto: Produto, modalidade: Modalidade) {
 function rotuloVariacao(
   produto: Produto,
   variacao: Variacao,
-  atributos: Atributo[]
+  atributos: Atributo[],
 ) {
   const partes = atributos
     .filter((atributo) => produto.camposAtivos[atributo.id])
@@ -503,7 +511,9 @@ function ImagemUpload({
       <div className="grid gap-1">
         <label
           className={`rounded-lg bg-slate-100 px-3 py-1 text-center text-xs font-semibold text-slate-700 ${
-            desabilitado ? "cursor-not-allowed" : "cursor-pointer hover:bg-slate-200"
+            desabilitado
+              ? "cursor-not-allowed"
+              : "cursor-pointer hover:bg-slate-200"
           }`}
         >
           Enviar imagem
@@ -563,13 +573,7 @@ function Card({
   );
 }
 
-function BarraLista({
-  itens,
-  vazio,
-}: {
-  itens: ItemBarra[];
-  vazio: string;
-}) {
+function BarraLista({ itens, vazio }: { itens: ItemBarra[]; vazio: string }) {
   if (itens.length === 0) {
     return <p className="mt-4 text-sm text-slate-500">{vazio}</p>;
   }
@@ -589,7 +593,9 @@ function BarraLista({
             <div className="mt-2 h-3 rounded-full bg-slate-100">
               <div
                 className="h-3 rounded-full bg-gradient-to-r from-fuchsia-500 to-purple-600"
-                style={{ width: `${maior > 0 ? (item.valor / maior) * 100 : 0}%` }}
+                style={{
+                  width: `${maior > 0 ? (item.valor / maior) * 100 : 0}%`,
+                }}
               />
             </div>
           </div>
@@ -702,7 +708,9 @@ const configuracoesPadrao: Configuracoes = {
   },
 };
 
-function mesclarConfiguracoes(salvo: Partial<Configuracoes> | null): Configuracoes {
+function mesclarConfiguracoes(
+  salvo: Partial<Configuracoes> | null,
+): Configuracoes {
   const base = configuracoesPadrao;
 
   if (!salvo) return base;
@@ -744,21 +752,45 @@ const familiasCor: {
     nome: "Primária",
     descricao: "Botões, aba ativa, seleções e destaques principais",
     tons: [50, 100, 200, 300, 500, 600, 700, 800],
-    cores: { 50: "#faf5ff", 100: "#f3e8ff", 200: "#e9d5ff", 300: "#d8b4fe", 500: "#a855f7", 600: "#9333ea", 700: "#7e22ce", 800: "#6b21a8" },
+    cores: {
+      50: "#faf5ff",
+      100: "#f3e8ff",
+      200: "#e9d5ff",
+      300: "#d8b4fe",
+      500: "#a855f7",
+      600: "#9333ea",
+      700: "#7e22ce",
+      800: "#6b21a8",
+    },
   },
   {
     id: "fuchsia",
     nome: "Secundária",
     descricao: "Cabeçalho, barras dos gráficos e seção de venda",
     tons: [50, 100, 500, 600, 700, 800],
-    cores: { 50: "#fdf4ff", 100: "#fae8ff", 500: "#d946ef", 600: "#c026d3", 700: "#a21caf", 800: "#86198f" },
+    cores: {
+      50: "#fdf4ff",
+      100: "#fae8ff",
+      500: "#d946ef",
+      600: "#c026d3",
+      700: "#a21caf",
+      800: "#86198f",
+    },
   },
   {
     id: "sky",
     nome: "Seção Compra",
     descricao: "Bloco de compra, variações e opções dos atributos",
     tons: [50, 100, 200, 300, 500, 700, 800],
-    cores: { 50: "#f0f9ff", 100: "#e0f2fe", 200: "#bae6fd", 300: "#7dd3fc", 500: "#0ea5e9", 700: "#0369a1", 800: "#075985" },
+    cores: {
+      50: "#f0f9ff",
+      100: "#e0f2fe",
+      200: "#bae6fd",
+      300: "#7dd3fc",
+      500: "#0ea5e9",
+      700: "#0369a1",
+      800: "#075985",
+    },
   },
   {
     id: "emerald",
@@ -772,7 +804,13 @@ const familiasCor: {
     nome: "Prejuízo e exclusão",
     descricao: "Valores negativos, erros e botões de excluir",
     tons: [50, 100, 200, 600, 700],
-    cores: { 50: "#fff1f2", 100: "#ffe4e6", 200: "#fecdd3", 600: "#e11d48", 700: "#be123c" },
+    cores: {
+      50: "#fff1f2",
+      100: "#ffe4e6",
+      200: "#fecdd3",
+      600: "#e11d48",
+      700: "#be123c",
+    },
   },
   {
     id: "amber",
@@ -786,7 +824,18 @@ const familiasCor: {
     nome: "Neutros",
     descricao: "Textos, bordas, fundos de campos e tabelas",
     tons: [50, 100, 200, 300, 400, 500, 600, 700, 800, 900],
-    cores: { 50: "#f8fafc", 100: "#f1f5f9", 200: "#e2e8f0", 300: "#cbd5e1", 400: "#94a3b8", 500: "#64748b", 600: "#475569", 700: "#334155", 800: "#1e293b", 900: "#0f172a" },
+    cores: {
+      50: "#f8fafc",
+      100: "#f1f5f9",
+      200: "#e2e8f0",
+      300: "#cbd5e1",
+      400: "#94a3b8",
+      500: "#64748b",
+      600: "#475569",
+      700: "#334155",
+      800: "#1e293b",
+      900: "#0f172a",
+    },
   },
 ];
 
@@ -825,7 +874,8 @@ function hexParaHsl(hex: string): [number, number, number] {
 
   if (maximo !== minimo) {
     const delta = maximo - minimo;
-    saturacao = luz > 0.5 ? delta / (2 - maximo - minimo) : delta / (maximo + minimo);
+    saturacao =
+      luz > 0.5 ? delta / (2 - maximo - minimo) : delta / (maximo + minimo);
 
     if (maximo === r) matiz = (g - b) / delta + (g < b ? 6 : 0);
     else if (maximo === g) matiz = (b - r) / delta + 2;
@@ -845,14 +895,23 @@ function hslParaHex(matiz: number, saturacao: number, luz: number) {
   const f = (n: number) =>
     l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   const hex = (x: number) =>
-    Math.round(x * 255).toString(16).padStart(2, "0");
+    Math.round(x * 255)
+      .toString(16)
+      .padStart(2, "0");
 
   return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`;
 }
 
 function gerarEscala(familia: string, tons: number[], hexBase: string) {
   const [matiz, saturacao, luzBase] = hexParaHsl(hexBase);
-  const claros: Record<number, number> = { 50: 0.95, 100: 0.9, 200: 0.78, 300: 0.55, 400: 0.3, 500: 0.12 };
+  const claros: Record<number, number> = {
+    50: 0.95,
+    100: 0.9,
+    200: 0.78,
+    300: 0.55,
+    400: 0.3,
+    500: 0.12,
+  };
   const escuros: Record<number, number> = { 700: 0.85, 800: 0.7, 900: 0.55 };
   const resultado: Record<string, string> = {};
 
@@ -895,8 +954,22 @@ const cupomExemplo: Cupom = {
   cliente: "Maria Silva",
   formaPagamento: "Pix",
   itens: [
-    { nome: "Corrente - Prata", sku: "COR-001", modalidade: "varejo", quantidade: 2, precoUnitario: 39.9, total: 79.8 },
-    { nome: "Brilho labial - Morango", sku: "BRI-014", modalidade: "varejo", quantidade: 1, precoUnitario: 24.9, total: 24.9 },
+    {
+      nome: "Corrente - Prata",
+      sku: "COR-001",
+      modalidade: "varejo",
+      quantidade: 2,
+      precoUnitario: 39.9,
+      total: 79.8,
+    },
+    {
+      nome: "Brilho labial - Morango",
+      sku: "BRI-014",
+      modalidade: "varejo",
+      quantidade: 1,
+      precoUnitario: 24.9,
+      total: 24.9,
+    },
   ],
   subtotal: 104.7,
   desconto: 4.7,
@@ -928,7 +1001,8 @@ function formatarTelefone(valor: string) {
 
   if (digitos.length === 0) return "";
   if (digitos.length <= 2) return `(${digitos}`;
-  if (digitos.length <= 6) return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
+  if (digitos.length <= 6)
+    return `(${digitos.slice(0, 2)}) ${digitos.slice(2)}`;
   if (digitos.length <= 10) {
     return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
   }
@@ -1127,7 +1201,9 @@ function CupomVisual({
         ) : null}
 
         <p className="mt-1 font-bold">{config.cupom.titulo}</p>
-        {config.cupom.mostrarAvisoFiscal ? <p>*** SEM VALOR FISCAL ***</p> : null}
+        {config.cupom.mostrarAvisoFiscal ? (
+          <p>*** SEM VALOR FISCAL ***</p>
+        ) : null}
       </div>
 
       <div className="my-2 border-t border-dashed border-black" />
@@ -1151,7 +1227,9 @@ function CupomVisual({
             <span className="break-words">{item.nome}</span>
             <span className="text-right">{brl.format(item.total)}</span>
           </div>
-          {item.sku ? <p className="pl-6 text-[11px]">SKU: {item.sku}</p> : null}
+          {item.sku ? (
+            <p className="pl-6 text-[11px]">SKU: {item.sku}</p>
+          ) : null}
           <p className="pl-6 text-[11px]">
             {item.quantidade} UN x {brl.format(item.precoUnitario)} (
             {item.modalidade})
@@ -1196,26 +1274,30 @@ export default function PaginaPrecificacaoBeleza() {
   const [cupons, setCupons] = useState<Cupom[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [fornecedores, setFornecedores] = useState<Fornecedor[]>([]);
-  const [fornecedorForm, setFornecedorForm] = useState<Fornecedor>(
-    criarFornecedorVazio
-  );
+  const [fornecedorForm, setFornecedorForm] =
+    useState<Fornecedor>(criarFornecedorVazio);
   const [erroFornecedor, setErroFornecedor] = useState("");
   const [buscaFornecedor, setBuscaFornecedor] = useState("");
   const [config, setConfig] = useState<Configuracoes>(configuracoesPadrao);
   const [secaoConfig, setSecaoConfig] = useState<
-    "empresa" | "comercial" | "cupom" | "aparencia" | "dados"
+    "empresa" | "comercial" | "cupom" | "aparencia" | "login" | "dados"
   >("empresa");
   const [mensagemDados, setMensagemDados] = useState("");
   const [mesAtual, setMesAtual] = useState("");
   const [atributos, setAtributos] = useState<Atributo[]>(atributosBase);
   const [carregado, setCarregado] = useState(false);
   const [erroArmazenamento, setErroArmazenamento] = useState("");
-  const [aba, setAba] = useState<"produtos" | "categorias" | "fornecedores" | "pdv" | "dashboard" | "configuracoes">(
-    "produtos"
-  );
+  const [aba, setAba] = useState<
+    | "produtos"
+    | "categorias"
+    | "fornecedores"
+    | "pdv"
+    | "dashboard"
+    | "configuracoes"
+  >("produtos");
 
   const [produto, setProduto] = useState<Produto>(() =>
-    criarProdutoVazio("variacao-inicial")
+    criarProdutoVazio("variacao-inicial"),
   );
   const [erroProduto, setErroProduto] = useState("");
   const [modalidadeAnalise, setModalidadeAnalise] =
@@ -1240,8 +1322,7 @@ export default function PaginaPrecificacaoBeleza() {
   });
   const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
   const [cliente, setCliente] = useState("");
-  const [formaPagamento, setFormaPagamento] =
-    useState<FormaPagamento>("Pix");
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("Pix");
   const [desconto, setDesconto] = useState(0);
   const [erroPdv, setErroPdv] = useState("");
   const [cupomAberto, setCupomAberto] = useState<Cupom | null>(null);
@@ -1272,7 +1353,7 @@ export default function PaginaPrecificacaoBeleza() {
     setMesAtual(hojeLocal().slice(0, 7));
 
     setCategorias(
-      categoriasSalvas ? JSON.parse(categoriasSalvas) : criarCategoriasPadrao()
+      categoriasSalvas ? JSON.parse(categoriasSalvas) : criarCategoriasPadrao(),
     );
 
     setCarregado(true);
@@ -1289,33 +1370,42 @@ export default function PaginaPrecificacaoBeleza() {
       localStorage.setItem(storageKeys.atributos, JSON.stringify(atributos));
       localStorage.setItem(
         storageKeys.fornecedores,
-        JSON.stringify(fornecedores)
+        JSON.stringify(fornecedores),
       );
       localStorage.setItem(storageKeys.config, JSON.stringify(config));
       setErroArmazenamento("");
     } catch {
       setErroArmazenamento(
-        "O armazenamento do navegador está cheio. Remova imagens grandes ou produtos antigos."
+        "O armazenamento do navegador está cheio. Remova imagens grandes ou produtos antigos.",
       );
     }
-  }, [carregado, produtos, vendas, cupons, categorias, atributos, fornecedores, config]);
+  }, [
+    carregado,
+    produtos,
+    vendas,
+    cupons,
+    categorias,
+    atributos,
+    fornecedores,
+    config,
+  ]);
 
   const varejoAtivo = config.comercial.vendaVarejo;
   const atacadoAtivo = config.comercial.vendaAtacado;
 
   const modalidadesAtivas = modalidades.filter((item) =>
-    item.valor === "varejo" ? varejoAtivo : atacadoAtivo
+    item.valor === "varejo" ? varejoAtivo : atacadoAtivo,
   );
 
   useEffect(() => {
     const primeira: Modalidade = varejoAtivo ? "varejo" : "atacado";
 
     setModalidadeAnalise((atual) =>
-      (atual === "varejo" ? varejoAtivo : atacadoAtivo) ? atual : primeira
+      (atual === "varejo" ? varejoAtivo : atacadoAtivo) ? atual : primeira,
     );
 
     setItemPdv((atual) => {
-      if ((atual.modalidade === "varejo" ? varejoAtivo : atacadoAtivo)) {
+      if (atual.modalidade === "varejo" ? varejoAtivo : atacadoAtivo) {
         return atual;
       }
 
@@ -1333,7 +1423,7 @@ export default function PaginaPrecificacaoBeleza() {
     if (!carregado) return;
 
     setProduto((atual) =>
-      atual.id || atual.nome ? atual : novoProduto("variacao-inicial")
+      atual.id || atual.nome ? atual : novoProduto("variacao-inicial"),
     );
   }, [carregado]);
 
@@ -1373,33 +1463,38 @@ export default function PaginaPrecificacaoBeleza() {
     return estilo as unknown as React.CSSProperties;
   }, [config.aparencia]);
 
-  const custoUnitario = useMemo(() => calcularCustoUnitario(produto), [produto]);
+  const custoUnitario = useMemo(
+    () => calcularCustoUnitario(produto),
+    [produto],
+  );
 
   const analiseVarejo = useMemo(
     () => calcularPrecificacao(produto, "varejo"),
-    [produto]
+    [produto],
   );
 
   const analiseAtacado = useMemo(
     () => calcularPrecificacao(produto, "atacado"),
-    [produto]
+    [produto],
   );
 
   const analiseSelecionada =
     modalidadeAnalise === "varejo" ? analiseVarejo : analiseAtacado;
 
   const categoriaDoProduto = categorias.find(
-    (item) => item.id === produto.categoriaId
+    (item) => item.id === produto.categoriaId,
   );
 
   const fornecedorDoProduto = fornecedores.find(
-    (item) => item.id === produto.fornecedorId
+    (item) => item.id === produto.fornecedorId,
   );
 
   const ativo = (chave: string) => Boolean(produto.camposAtivos[chave]);
 
   function nomeFornecedor(id: string) {
-    return fornecedores.find((item) => item.id === id)?.nome ?? "Sem fornecedor";
+    return (
+      fornecedores.find((item) => item.id === id)?.nome ?? "Sem fornecedor"
+    );
   }
 
   function imagemFornecedor(id: string) {
@@ -1447,14 +1542,14 @@ export default function PaginaPrecificacaoBeleza() {
     () =>
       carrinho.reduce(
         (soma, item) => soma + item.quantidade * item.precoPraticado,
-        0
+        0,
       ),
-    [carrinho]
+    [carrinho],
   );
 
   const descontoAplicado = Math.min(
     desconto,
-    subtotalCarrinho * (config.comercial.descontoMaximo / 100)
+    subtotalCarrinho * (config.comercial.descontoMaximo / 100),
   );
   const totalCarrinho = subtotalCarrinho - descontoAplicado;
 
@@ -1467,7 +1562,10 @@ export default function PaginaPrecificacaoBeleza() {
     let lucroLiquidoTotal = 0;
 
     const porCategoria = new Map<string, number>();
-    const porSub = new Map<string, { categoriaId: string; subId: string; valor: number }>();
+    const porSub = new Map<
+      string,
+      { categoriaId: string; subId: string; valor: number }
+    >();
     const porVariacao = new Map<
       string,
       {
@@ -1494,14 +1592,16 @@ export default function PaginaPrecificacaoBeleza() {
       const chaveFornecedor = venda.fornecedorId ?? "";
       porFornecedor.set(
         chaveFornecedor,
-        (porFornecedor.get(chaveFornecedor) ?? 0) + totalVenda
+        (porFornecedor.get(chaveFornecedor) ?? 0) + totalVenda,
       );
 
-      Object.entries(venda.valores ?? {}).forEach(([atributoId, valorAtributo]) => {
-        const mapa = porAtributo.get(atributoId) ?? new Map<string, number>();
-        mapa.set(valorAtributo, (mapa.get(valorAtributo) ?? 0) + totalVenda);
-        porAtributo.set(atributoId, mapa);
-      });
+      Object.entries(venda.valores ?? {}).forEach(
+        ([atributoId, valorAtributo]) => {
+          const mapa = porAtributo.get(atributoId) ?? new Map<string, number>();
+          mapa.set(valorAtributo, (mapa.get(valorAtributo) ?? 0) + totalVenda);
+          porAtributo.set(atributoId, mapa);
+        },
+      );
 
       faturamento += totalVenda;
 
@@ -1515,7 +1615,7 @@ export default function PaginaPrecificacaoBeleza() {
 
       porCategoria.set(
         venda.categoriaId,
-        (porCategoria.get(venda.categoriaId) ?? 0) + totalVenda
+        (porCategoria.get(venda.categoriaId) ?? 0) + totalVenda,
       );
 
       const chaveSub = `${venda.categoriaId}|${venda.subcategoriaId}`;
@@ -1574,7 +1674,9 @@ export default function PaginaPrecificacaoBeleza() {
         id,
         ...dados,
         imagem: (() => {
-          const encontrado = produtos.find((item) => item.id === dados.produtoId);
+          const encontrado = produtos.find(
+            (item) => item.id === dados.produtoId,
+          );
           return encontrado ? imagemDoProduto(encontrado) : "";
         })(),
       }))
@@ -1584,7 +1686,8 @@ export default function PaginaPrecificacaoBeleza() {
     const listaAtributos = Array.from(porAtributo.entries()).map(
       ([atributoId, mapa]) => ({
         id: atributoId,
-        nome: todosAtributos.find((a) => a.id === atributoId)?.nome ?? "Atributo",
+        nome:
+          todosAtributos.find((a) => a.id === atributoId)?.nome ?? "Atributo",
         itens: Array.from(mapa.entries())
           .map(([valorAtributo, total]) => ({
             chave: `${atributoId}-${valorAtributo}`,
@@ -1593,10 +1696,12 @@ export default function PaginaPrecificacaoBeleza() {
             valor: total,
           }))
           .sort((a, b) => b.valor - a.valor),
-      })
+      }),
     );
 
-    const listaFornecedoresVenda: ItemBarra[] = Array.from(porFornecedor.entries())
+    const listaFornecedoresVenda: ItemBarra[] = Array.from(
+      porFornecedor.entries(),
+    )
       .map(([id, valor]) => ({
         chave: id || "sem-fornecedor",
         rotulo: id ? nomeFornecedor(id) : "Sem fornecedor",
@@ -1614,12 +1719,12 @@ export default function PaginaPrecificacaoBeleza() {
         (comprasPorFornecedor.get(chave) ?? 0) +
           item.valorTotalCompra +
           item.freteTotal +
-          item.embalagemTotal
+          item.embalagemTotal,
       );
     });
 
     const listaFornecedoresCompra: ItemBarra[] = Array.from(
-      comprasPorFornecedor.entries()
+      comprasPorFornecedor.entries(),
     )
       .filter(([, valor]) => valor > 0)
       .map(([id, valor]) => ({
@@ -1656,7 +1761,10 @@ export default function PaginaPrecificacaoBeleza() {
           if (item.camposAtivos[atributo.id] && valorAtributo) {
             const mapa =
               estoquePorAtributo.get(atributo.id) ?? new Map<string, number>();
-            mapa.set(valorAtributo, (mapa.get(valorAtributo) ?? 0) + variacao.estoque);
+            mapa.set(
+              valorAtributo,
+              (mapa.get(valorAtributo) ?? 0) + variacao.estoque,
+            );
             estoquePorAtributo.set(atributo.id, mapa);
           }
         });
@@ -1679,9 +1787,10 @@ export default function PaginaPrecificacaoBeleza() {
     const listaEstoqueAtributos = Array.from(estoquePorAtributo.entries()).map(
       ([atributoId, mapa]) => ({
         id: atributoId,
-        nome: todosAtributos.find((a) => a.id === atributoId)?.nome ?? "Atributo",
+        nome:
+          todosAtributos.find((a) => a.id === atributoId)?.nome ?? "Atributo",
         itens: Array.from(mapa.entries()).sort((a, b) => b[1] - a[1]),
-      })
+      }),
     );
 
     return {
@@ -1705,7 +1814,16 @@ export default function PaginaPrecificacaoBeleza() {
       estoqueBaixo: estoqueBaixo.slice(0, 8),
       totalVendas: cupons.length,
     };
-  }, [vendas, produtos, categorias, cupons, todosAtributos, fornecedores, config.comercial.estoqueBaixo, mesAtual]);
+  }, [
+    vendas,
+    produtos,
+    categorias,
+    cupons,
+    todosAtributos,
+    fornecedores,
+    config.comercial.estoqueBaixo,
+    mesAtual,
+  ]);
 
   const produtosFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -1723,16 +1841,18 @@ export default function PaginaPrecificacaoBeleza() {
             variacao.sku.toLowerCase().includes(termo) ||
             rotuloVariacao(item, variacao, todosAtributos)
               .toLowerCase()
-              .includes(termo)
+              .includes(termo),
         )
       );
     });
   }, [produtos, busca, filtroCategoria, filtroSub, todosAtributos]);
 
-  const categoriaFiltro = categorias.find((item) => item.id === filtroCategoria);
+  const categoriaFiltro = categorias.find(
+    (item) => item.id === filtroCategoria,
+  );
   const produtoPdv = produtos.find((item) => item.id === itemPdv.produtoId);
   const variacaoPdv = produtoPdv?.variacoes.find(
-    (item) => item.id === itemPdv.varianteId
+    (item) => item.id === itemPdv.varianteId,
   );
 
   function alternarCampo(chave: string, marcado: boolean) {
@@ -1776,18 +1896,22 @@ export default function PaginaPrecificacaoBeleza() {
     setProduto((atual) => ({
       ...atual,
       variacoes: atual.variacoes.map((item) =>
-        item.id === id ? { ...item, ...alteracao } : item
+        item.id === id ? { ...item, ...alteracao } : item,
       ),
     }));
   }
 
-  function atualizarValorVariacao(id: string, atributoId: string, valor: string) {
+  function atualizarValorVariacao(
+    id: string,
+    atributoId: string,
+    valor: string,
+  ) {
     setProduto((atual) => ({
       ...atual,
       variacoes: atual.variacoes.map((item) =>
         item.id === id
           ? { ...item, valores: { ...item.valores, [atributoId]: valor } }
-          : item
+          : item,
       ),
     }));
   }
@@ -1802,7 +1926,7 @@ export default function PaginaPrecificacaoBeleza() {
               quantidade: nova,
               estoque: Math.max(0, item.estoque + (nova - item.quantidade)),
             }
-          : item
+          : item,
       ),
     }));
   }
@@ -1852,24 +1976,24 @@ export default function PaginaPrecificacaoBeleza() {
       (atributo) =>
         ativo(atributo.id) &&
         produto.variacoes.some(
-          (variacao) => !(variacao.valores[atributo.id] ?? "").trim()
-        )
+          (variacao) => !(variacao.valores[atributo.id] ?? "").trim(),
+        ),
     );
 
     if (atributoSemValor) {
       setErroProduto(
-        `Selecione ${atributoSemValor.nome.toLowerCase()} em todas as variações.`
+        `Selecione ${atributoSemValor.nome.toLowerCase()} em todas as variações.`,
       );
       return;
     }
 
     const rotulos = produto.variacoes.map((item) =>
-      rotuloVariacao(produto, item, todosAtributos).toLowerCase()
+      rotuloVariacao(produto, item, todosAtributos).toLowerCase(),
     );
 
     if (new Set(rotulos).size !== rotulos.length) {
       setErroProduto(
-        "Existem variações repetidas. Diferencie cor, tamanho, sabor ou outro atributo."
+        "Existem variações repetidas. Diferencie cor, tamanho, sabor ou outro atributo.",
       );
       return;
     }
@@ -1878,8 +2002,10 @@ export default function PaginaPrecificacaoBeleza() {
       const outros = new Set(
         produtos
           .filter((item) => item.id !== produto.id)
-          .flatMap((item) => item.variacoes.map((v) => v.sku.trim().toLowerCase()))
-          .filter(Boolean)
+          .flatMap((item) =>
+            item.variacoes.map((v) => v.sku.trim().toLowerCase()),
+          )
+          .filter(Boolean),
       );
 
       const atuais = produto.variacoes
@@ -1890,14 +2016,16 @@ export default function PaginaPrecificacaoBeleza() {
         new Set(atuais).size !== atuais.length ||
         atuais.some((sku) => outros.has(sku))
       ) {
-        setErroProduto("Existe SKU duplicado. Cada variação precisa de um SKU único.");
+        setErroProduto(
+          "Existe SKU duplicado. Cada variação precisa de um SKU único.",
+        );
         return;
       }
     }
 
     if (produto.id) {
       setProdutos((atual) =>
-        atual.map((item) => (item.id === produto.id ? produto : item))
+        atual.map((item) => (item.id === produto.id ? produto : item)),
       );
     } else {
       setProdutos((atual) => [
@@ -1952,7 +2080,7 @@ export default function PaginaPrecificacaoBeleza() {
 
   function alterarImagemCategoria(id: string, imagem: string) {
     setCategorias((atual) =>
-      atual.map((item) => (item.id === id ? { ...item, imagem } : item))
+      atual.map((item) => (item.id === id ? { ...item, imagem } : item)),
     );
   }
 
@@ -1979,8 +2107,8 @@ export default function PaginaPrecificacaoBeleza() {
                 },
               ],
             }
-          : item
-      )
+          : item,
+      ),
     );
 
     setRascunhoSub((atual) => ({
@@ -1992,7 +2120,7 @@ export default function PaginaPrecificacaoBeleza() {
   function alterarImagemSubcategoria(
     categoriaId: string,
     subId: string,
-    imagem: string
+    imagem: string,
   ) {
     setCategorias((atual) =>
       atual.map((item) =>
@@ -2000,11 +2128,11 @@ export default function PaginaPrecificacaoBeleza() {
           ? {
               ...item,
               subcategorias: item.subcategorias.map((sub) =>
-                sub.id === subId ? { ...sub, imagem } : sub
+                sub.id === subId ? { ...sub, imagem } : sub,
               ),
             }
-          : item
-      )
+          : item,
+      ),
     );
   }
 
@@ -2014,10 +2142,12 @@ export default function PaginaPrecificacaoBeleza() {
         item.id === categoriaId
           ? {
               ...item,
-              subcategorias: item.subcategorias.filter((sub) => sub.id !== subId),
+              subcategorias: item.subcategorias.filter(
+                (sub) => sub.id !== subId,
+              ),
             }
-          : item
-      )
+          : item,
+      ),
     );
   }
 
@@ -2027,7 +2157,7 @@ export default function PaginaPrecificacaoBeleza() {
     if (!nome) return;
 
     const repetido = todosAtributos.some(
-      (item) => item.nome.toLowerCase() === nome.toLowerCase()
+      (item) => item.nome.toLowerCase() === nome.toLowerCase(),
     );
 
     if (repetido) return;
@@ -2057,7 +2187,9 @@ export default function PaginaPrecificacaoBeleza() {
       atual.map((item) => {
         if (item.id !== atributoId) return item;
 
-        const existentes = new Set(item.opcoes.map((opcao) => opcao.toLowerCase()));
+        const existentes = new Set(
+          item.opcoes.map((opcao) => opcao.toLowerCase()),
+        );
         const unicas: string[] = [];
 
         novas.forEach((opcao) => {
@@ -2070,7 +2202,7 @@ export default function PaginaPrecificacaoBeleza() {
         });
 
         return { ...item, opcoes: [...item.opcoes, ...unicas] };
-      })
+      }),
     );
 
     setNovaOpcao((atual) => ({ ...atual, [atributoId]: "" }));
@@ -2081,8 +2213,8 @@ export default function PaginaPrecificacaoBeleza() {
       atual.map((item) =>
         item.id === atributoId
           ? { ...item, opcoes: item.opcoes.filter((valor) => valor !== opcao) }
-          : item
-      )
+          : item,
+      ),
     );
   }
 
@@ -2112,14 +2244,17 @@ export default function PaginaPrecificacaoBeleza() {
     if (
       documentoDigitos &&
       outros.some(
-        (item) => (item.documento ?? "").replace(/\D/g, "") === documentoDigitos
+        (item) =>
+          (item.documento ?? "").replace(/\D/g, "") === documentoDigitos,
       )
     ) {
       setErroFornecedor("Já existe um fornecedor com este CNPJ/CPF.");
       return;
     }
 
-    const usados = new Set(outros.map((item) => item.codigo.trim().toLowerCase()));
+    const usados = new Set(
+      outros.map((item) => item.codigo.trim().toLowerCase()),
+    );
 
     let codigo = fornecedorForm.codigo.trim().toUpperCase();
 
@@ -2147,7 +2282,7 @@ export default function PaginaPrecificacaoBeleza() {
 
     if (fornecedorForm.id) {
       setFornecedores((atual) =>
-        atual.map((item) => (item.id === registro.id ? registro : item))
+        atual.map((item) => (item.id === registro.id ? registro : item)),
       );
     } else {
       setFornecedores((atual) => [{ ...registro, id: gerarId() }, ...atual]);
@@ -2165,8 +2300,8 @@ export default function PaginaPrecificacaoBeleza() {
     setFornecedores((atual) => atual.filter((item) => item.id !== id));
     setProdutos((atual) =>
       atual.map((item) =>
-        item.fornecedorId === id ? { ...item, fornecedorId: "" } : item
-      )
+        item.fornecedorId === id ? { ...item, fornecedorId: "" } : item,
+      ),
     );
 
     if (fornecedorForm.id === id) setFornecedorForm(criarFornecedorVazio());
@@ -2174,7 +2309,7 @@ export default function PaginaPrecificacaoBeleza() {
 
   function atualizarConfig<K extends keyof Configuracoes>(
     secao: K,
-    alteracao: Partial<Configuracoes[K]>
+    alteracao: Partial<Configuracoes[K]>,
   ) {
     setConfig((atual) => ({
       ...atual,
@@ -2191,7 +2326,7 @@ export default function PaginaPrecificacaoBeleza() {
       inputMode?: "text" | "tel" | "numeric" | "email" | "url";
       maxLength?: number;
       maiusculo?: boolean;
-    } = {}
+    } = {},
   ) {
     return (
       <Campo rotulo={rotulo}>
@@ -2229,8 +2364,13 @@ export default function PaginaPrecificacaoBeleza() {
 
   function alternarFormaPagamento(forma: FormaPagamento, marcada: boolean) {
     setConfig((atual) => {
-      const formasAtivas = { ...atual.comercial.formasAtivas, [forma]: marcada };
-      const ativas = formasPagamento.filter((item) => formasAtivas[item] !== false);
+      const formasAtivas = {
+        ...atual.comercial.formasAtivas,
+        [forma]: marcada,
+      };
+      const ativas = formasPagamento.filter(
+        (item) => formasAtivas[item] !== false,
+      );
 
       if (ativas.length === 0) return atual;
 
@@ -2240,7 +2380,11 @@ export default function PaginaPrecificacaoBeleza() {
 
       return {
         ...atual,
-        comercial: { ...atual.comercial, formasAtivas, formaPagamentoPadrao: padrao },
+        comercial: {
+          ...atual.comercial,
+          formasAtivas,
+          formaPagamentoPadrao: padrao,
+        },
       };
     });
   }
@@ -2316,7 +2460,7 @@ export default function PaginaPrecificacaoBeleza() {
         Object.assign(
           cores,
           gerarEscala("purple", familiasCor[0].tons, preset.primaria),
-          gerarEscala("fuchsia", familiasCor[1].tons, preset.secundaria)
+          gerarEscala("fuchsia", familiasCor[1].tons, preset.secundaria),
         );
       }
 
@@ -2337,7 +2481,9 @@ export default function PaginaPrecificacaoBeleza() {
       config,
     };
 
-    const blob = new Blob([JSON.stringify(dados)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(dados)], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
@@ -2374,7 +2520,7 @@ export default function PaginaPrecificacaoBeleza() {
 
         if (
           !window.confirm(
-            "Importar este backup vai substituir todos os dados atuais. Continuar?"
+            "Importar este backup vai substituir todos os dados atuais. Continuar?",
           )
         ) {
           return;
@@ -2386,13 +2532,14 @@ export default function PaginaPrecificacaoBeleza() {
 
         if (Array.isArray(dados.categorias)) setCategorias(dados.categorias);
         if (Array.isArray(dados.atributos)) setAtributos(dados.atributos);
-        if (Array.isArray(dados.fornecedores)) setFornecedores(dados.fornecedores);
+        if (Array.isArray(dados.fornecedores))
+          setFornecedores(dados.fornecedores);
         if (dados.config) setConfig(mesclarConfiguracoes(dados.config));
 
         setMensagemDados("Backup importado com sucesso.");
       } catch {
         setMensagemDados(
-          "Arquivo inválido. Use um backup exportado por este sistema."
+          "Arquivo inválido. Use um backup exportado por este sistema.",
         );
       }
     };
@@ -2403,7 +2550,7 @@ export default function PaginaPrecificacaoBeleza() {
   function apagarDados() {
     if (
       !window.confirm(
-        "Apagar produtos, vendas, cupons e fornecedores? Esta ação não pode ser desfeita. Exporte um backup antes."
+        "Apagar produtos, vendas, cupons e fornecedores? Esta ação não pode ser desfeita. Exporte um backup antes.",
       )
     ) {
       return;
@@ -2427,7 +2574,7 @@ export default function PaginaPrecificacaoBeleza() {
       inputMode?: "text" | "tel" | "numeric" | "email";
       maxLength?: number;
       maiusculo?: boolean;
-    } = {}
+    } = {},
   ) {
     return (
       <Campo rotulo={rotulo}>
@@ -2484,7 +2631,7 @@ export default function PaginaPrecificacaoBeleza() {
 
     if (jaNoCarrinho + itemPdv.quantidade > variacaoPdv.estoque) {
       setErroPdv(
-        `Estoque insuficiente. Disponível: ${variacaoPdv.estoque} un.`
+        `Estoque insuficiente. Disponível: ${variacaoPdv.estoque} un.`,
       );
       return;
     }
@@ -2532,7 +2679,7 @@ export default function PaginaPrecificacaoBeleza() {
     carrinho.forEach((item) => {
       const produtoItem = produtos.find((p) => p.id === item.produtoId);
       const variacaoItem = produtoItem?.variacoes.find(
-        (v) => v.id === item.varianteId
+        (v) => v.id === item.varianteId,
       );
 
       if (!produtoItem || !variacaoItem) return;
@@ -2574,7 +2721,10 @@ export default function PaginaPrecificacaoBeleza() {
       });
 
       itensCupom.push({
-        nome: rotulo === "Único" ? produtoItem.nome : `${produtoItem.nome} - ${rotulo}`,
+        nome:
+          rotulo === "Único"
+            ? produtoItem.nome
+            : `${produtoItem.nome} - ${rotulo}`,
         sku: variacaoItem.sku,
         modalidade: item.modalidade,
         quantidade: item.quantidade,
@@ -2607,7 +2757,7 @@ export default function PaginaPrecificacaoBeleza() {
             ? { ...variacao, estoque: Math.max(0, variacao.estoque - vendido) }
             : variacao;
         }),
-      }))
+      })),
     );
 
     setVendas((atual) => [...novasVendas, ...atual]);
@@ -2706,10 +2856,7 @@ export default function PaginaPrecificacaoBeleza() {
   }
 
   return (
-    <main
-      style={estiloTema}
-      className="min-h-screen bg-slate-100 p-4 md:p-8"
-    >
+    <main style={estiloTema} className="min-h-screen bg-slate-100 p-4 md:p-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <header
           className={`rounded-3xl p-6 text-white shadow-lg ${
@@ -2768,645 +2915,666 @@ export default function PaginaPrecificacaoBeleza() {
 
         {aba === "produtos" ? (
           <>
-          <section className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
-            <div className="min-w-0 space-y-6">
-              <div className="rounded-3xl bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-bold text-slate-900">
-                  {produto.id ? "Editar produto" : "Cadastrar produto"}
-                </h2>
+            <section className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+              <div className="min-w-0 space-y-6">
+                <div className="rounded-3xl bg-white p-6 shadow-sm">
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {produto.id ? "Editar produto" : "Cadastrar produto"}
+                  </h2>
 
-                <div className="mt-5 grid gap-4">
-                  <Campo rotulo="Nome do produto">
-                    <input
-                      value={produto.nome}
-                      onChange={(evento) =>
-                        setProduto({ ...produto, nome: evento.target.value })
-                      }
-                      className={classeInput}
-                      placeholder="Ex.: Corrente, brilho labial, presilha de cabelo"
-                    />
-                  </Campo>
-
-                  <div>
-                    <p className="text-sm font-medium text-slate-700">
-                      Campos utilizados neste produto
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Marque apenas o que faz sentido. Campos desmarcados ficam
-                      inativos.
-                    </p>
-
-                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                      <Caixa
-                        rotulo="Categoria"
-                        marcado={ativo("categoria")}
-                        aoAlterar={(valor) => alternarCampo("categoria", valor)}
-                      />
-                      <Caixa
-                        rotulo="Subcategoria"
-                        marcado={ativo("subcategoria")}
-                        aoAlterar={(valor) =>
-                          alternarCampo("subcategoria", valor)
+                  <div className="mt-5 grid gap-4">
+                    <Campo rotulo="Nome do produto">
+                      <input
+                        value={produto.nome}
+                        onChange={(evento) =>
+                          setProduto({ ...produto, nome: evento.target.value })
                         }
+                        className={classeInput}
+                        placeholder="Ex.: Corrente, brilho labial, presilha de cabelo"
                       />
-                      <Caixa
-                        rotulo="Imagem"
-                        marcado={ativo("imagem")}
-                        aoAlterar={(valor) => alternarCampo("imagem", valor)}
-                      />
-                      <Caixa
-                        rotulo="Código SKU"
-                        marcado={ativo("sku")}
-                        aoAlterar={(valor) => alternarCampo("sku", valor)}
-                      />
-                      <Caixa
-                        rotulo="Fornecedor"
-                        marcado={ativo("fornecedor")}
-                        aoAlterar={(valor) => alternarCampo("fornecedor", valor)}
-                      />
-                      {todosAtributos.map((atributo) => (
+                    </Campo>
+
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">
+                        Campos utilizados neste produto
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Marque apenas o que faz sentido. Campos desmarcados
+                        ficam inativos.
+                      </p>
+
+                      <div className="mt-3 grid gap-2 sm:grid-cols-3">
                         <Caixa
-                          key={atributo.id}
-                          rotulo={atributo.nome}
-                          marcado={ativo(atributo.id)}
+                          rotulo="Categoria"
+                          marcado={ativo("categoria")}
                           aoAlterar={(valor) =>
-                            alternarCampo(atributo.id, valor)
+                            alternarCampo("categoria", valor)
                           }
                         />
-                      ))}
+                        <Caixa
+                          rotulo="Subcategoria"
+                          marcado={ativo("subcategoria")}
+                          aoAlterar={(valor) =>
+                            alternarCampo("subcategoria", valor)
+                          }
+                        />
+                        <Caixa
+                          rotulo="Imagem"
+                          marcado={ativo("imagem")}
+                          aoAlterar={(valor) => alternarCampo("imagem", valor)}
+                        />
+                        <Caixa
+                          rotulo="Código SKU"
+                          marcado={ativo("sku")}
+                          aoAlterar={(valor) => alternarCampo("sku", valor)}
+                        />
+                        <Caixa
+                          rotulo="Fornecedor"
+                          marcado={ativo("fornecedor")}
+                          aoAlterar={(valor) =>
+                            alternarCampo("fornecedor", valor)
+                          }
+                        />
+                        {todosAtributos.map((atributo) => (
+                          <Caixa
+                            key={atributo.id}
+                            rotulo={atributo.nome}
+                            marcado={ativo(atributo.id)}
+                            aoAlterar={(valor) =>
+                              alternarCampo(atributo.id, valor)
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Campo rotulo="Categoria">
+                        <select
+                          value={produto.categoriaId}
+                          disabled={!ativo("categoria")}
+                          onChange={(evento) =>
+                            setProduto({
+                              ...produto,
+                              categoriaId: evento.target.value,
+                              subcategoriaId: "",
+                            })
+                          }
+                          className={classeInput}
+                        >
+                          <option value="">Selecione</option>
+                          {categorias.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.nome}
+                            </option>
+                          ))}
+                        </select>
+                      </Campo>
+
+                      <Campo rotulo="Subcategoria">
+                        <select
+                          value={produto.subcategoriaId}
+                          disabled={
+                            !ativo("categoria") || !ativo("subcategoria")
+                          }
+                          onChange={(evento) =>
+                            setProduto({
+                              ...produto,
+                              subcategoriaId: evento.target.value,
+                            })
+                          }
+                          className={classeInput}
+                        >
+                          <option value="">Selecione</option>
+                          {(categoriaDoProduto?.subcategorias ?? []).map(
+                            (item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.nome}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                      </Campo>
+                    </div>
+
+                    <Campo rotulo="Fornecedor">
+                      <select
+                        value={produto.fornecedorId ?? ""}
+                        disabled={!ativo("fornecedor")}
+                        onChange={(evento) =>
+                          setProduto({
+                            ...produto,
+                            fornecedorId: evento.target.value,
+                          })
+                        }
+                        className={classeInput}
+                      >
+                        <option value="">
+                          {fornecedores.length === 0
+                            ? "Cadastre na aba Fornecedores"
+                            : "Selecione"}
+                        </option>
+                        {fornecedores.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.nome}
+                            {item.codigo ? ` • ${item.codigo}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </Campo>
+
+                    {fornecedorDoProduto && ativo("fornecedor") ? (
+                      <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                        <Miniatura
+                          src={fornecedorDoProduto.imagem}
+                          nome={fornecedorDoProduto.nome}
+                          className="h-12 w-12"
+                        />
+                        <div className="min-w-0 text-xs text-slate-600">
+                          <p className="truncate text-sm font-semibold text-slate-800">
+                            {fornecedorDoProduto.nome}
+                          </p>
+                          <p>
+                            SKU {fornecedorDoProduto.codigo || "—"}
+                            {fornecedorDoProduto.telefone
+                              ? ` • ${fornecedorDoProduto.telefone}`
+                              : ""}
+                          </p>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div>
+                      <p className="mb-2 text-sm font-medium text-slate-700">
+                        Imagem do produto
+                      </p>
+                      <p className="-mt-1 mb-2 text-xs text-slate-500">
+                        Sem imagem própria, o produto usa a da subcategoria ou
+                        da categoria.
+                      </p>
+                      <ImagemUpload
+                        valor={produto.imagem}
+                        desabilitado={!ativo("imagem")}
+                        aoAlterar={(imagem) =>
+                          setProduto({ ...produto, imagem })
+                        }
+                      />
+                    </div>
+
+                    <Campo rotulo="Tipo de compra">
+                      <select
+                        value={produto.tipoCompra}
+                        onChange={(evento) =>
+                          setProduto({
+                            ...produto,
+                            tipoCompra: evento.target.value as TipoCompra,
+                          })
+                        }
+                        className={classeInput}
+                      >
+                        <option value="unitario">Compra unitária</option>
+                        <option value="atacado">
+                          Compra em atacado / granel
+                        </option>
+                      </select>
+                    </Campo>
+                  </div>
+                </div>
+
+                <div className="rounded-3xl border-l-4 border-sky-500 bg-white p-6 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-sky-700">
+                      1
+                    </span>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Compra
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Valores do lote e as variações compradas (cor, tamanho,
+                        sabor, SKU e quantidades).
+                      </p>
                     </div>
                   </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Campo rotulo="Categoria">
-                      <select
-                        value={produto.categoriaId}
-                        disabled={!ativo("categoria")}
-                        onChange={(evento) =>
-                          setProduto({
-                            ...produto,
-                            categoriaId: evento.target.value,
-                            subcategoriaId: "",
-                          })
+                  <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                    <Campo rotulo="Valor total da compra (R$)">
+                      <CampoNumero
+                        valor={produto.valorTotalCompra}
+                        aoAlterar={(valor) =>
+                          setProduto({ ...produto, valorTotalCompra: valor })
                         }
                         className={classeInput}
-                      >
-                        <option value="">Selecione</option>
-                        {categorias.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.nome}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </Campo>
 
-                    <Campo rotulo="Subcategoria">
-                      <select
-                        value={produto.subcategoriaId}
-                        disabled={!ativo("categoria") || !ativo("subcategoria")}
-                        onChange={(evento) =>
-                          setProduto({
-                            ...produto,
-                            subcategoriaId: evento.target.value,
-                          })
+                    <Campo rotulo="Frete total do lote (R$)">
+                      <CampoNumero
+                        valor={produto.freteTotal}
+                        aoAlterar={(valor) =>
+                          setProduto({ ...produto, freteTotal: valor })
                         }
                         className={classeInput}
-                      >
-                        <option value="">Selecione</option>
-                        {(categoriaDoProduto?.subcategorias ?? []).map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.nome}
-                          </option>
-                        ))}
-                      </select>
+                      />
+                    </Campo>
+
+                    <Campo rotulo="Embalagem total do lote (R$)">
+                      <CampoNumero
+                        valor={produto.embalagemTotal}
+                        aoAlterar={(valor) =>
+                          setProduto({ ...produto, embalagemTotal: valor })
+                        }
+                        className={classeInput}
+                      />
                     </Campo>
                   </div>
 
-                  <Campo rotulo="Fornecedor">
-                    <select
-                      value={produto.fornecedorId ?? ""}
-                      disabled={!ativo("fornecedor")}
-                      onChange={(evento) =>
-                        setProduto({
-                          ...produto,
-                          fornecedorId: evento.target.value,
-                        })
-                      }
-                      className={classeInput}
-                    >
-                      <option value="">
-                        {fornecedores.length === 0
-                          ? "Cadastre na aba Fornecedores"
-                          : "Selecione"}
-                      </option>
-                      {fornecedores.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.nome}
-                          {item.codigo ? ` • ${item.codigo}` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </Campo>
+                  <div className="mt-5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold text-slate-700">
+                        Variações compradas
+                      </p>
+                      <button
+                        type="button"
+                        onClick={adicionarVariacao}
+                        className="rounded-lg bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-200"
+                      >
+                        + Adicionar variação
+                      </button>
+                    </div>
 
-                  {fornecedorDoProduto && ativo("fornecedor") ? (
-                    <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                      <Miniatura
-                        src={fornecedorDoProduto.imagem}
-                        nome={fornecedorDoProduto.nome}
-                        className="h-12 w-12"
-                      />
-                      <div className="min-w-0 text-xs text-slate-600">
-                        <p className="truncate text-sm font-semibold text-slate-800">
-                          {fornecedorDoProduto.nome}
-                        </p>
-                        <p>
-                          SKU {fornecedorDoProduto.codigo || "—"}
-                          {fornecedorDoProduto.telefone
-                            ? ` • ${fornecedorDoProduto.telefone}`
-                            : ""}
-                        </p>
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full min-w-[640px] text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-xs text-slate-500">
+                            <th className="py-2 pr-2">SKU</th>
+                            {todosAtributos.map((atributo) => (
+                              <th key={atributo.id} className="py-2 pr-2">
+                                {atributo.nome}
+                              </th>
+                            ))}
+                            <th className="py-2 pr-2">Qtd. comprada</th>
+                            <th className="py-2 pr-2">Estoque</th>
+                            <th className="py-2"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {produto.variacoes.map((variacao) => (
+                            <tr
+                              key={variacao.id}
+                              className="border-b border-slate-100"
+                            >
+                              <td className="py-2 pr-2">
+                                <input
+                                  value={variacao.sku}
+                                  disabled={!ativo("sku")}
+                                  onChange={(evento) =>
+                                    atualizarVariacao(variacao.id, {
+                                      sku: evento.target.value,
+                                    })
+                                  }
+                                  className={`${classeInput} w-28`}
+                                  placeholder="SKU"
+                                />
+                              </td>
+                              {todosAtributos.map((atributo) => (
+                                <td key={atributo.id} className="py-2 pr-2">
+                                  <select
+                                    value={variacao.valores[atributo.id] ?? ""}
+                                    disabled={!ativo(atributo.id)}
+                                    onChange={(evento) =>
+                                      atualizarValorVariacao(
+                                        variacao.id,
+                                        atributo.id,
+                                        evento.target.value,
+                                      )
+                                    }
+                                    className={`${classeInput} w-32`}
+                                  >
+                                    <option value="">
+                                      {atributo.opcoes.length === 0
+                                        ? "Sem opções"
+                                        : "Selecione"}
+                                    </option>
+                                    {atributo.opcoes.map((opcao) => (
+                                      <option key={opcao} value={opcao}>
+                                        {opcao}
+                                      </option>
+                                    ))}
+                                    {variacao.valores[atributo.id] &&
+                                    !atributo.opcoes.includes(
+                                      variacao.valores[atributo.id],
+                                    ) ? (
+                                      <option
+                                        value={variacao.valores[atributo.id]}
+                                      >
+                                        {variacao.valores[atributo.id]}
+                                      </option>
+                                    ) : null}
+                                  </select>
+                                </td>
+                              ))}
+                              <td className="py-2 pr-2">
+                                <CampoNumero
+                                  valor={variacao.quantidade}
+                                  aoAlterar={(valor) =>
+                                    alterarQuantidadeVariacao(
+                                      variacao.id,
+                                      valor,
+                                    )
+                                  }
+                                  decimais={0}
+                                  className={`${classeInput} w-24`}
+                                />
+                              </td>
+                              <td className="py-2 pr-2 font-semibold text-slate-700">
+                                {variacao.estoque}
+                              </td>
+                              <td className="py-2">
+                                <button
+                                  type="button"
+                                  onClick={() => removerVariacao(variacao.id)}
+                                  disabled={produto.variacoes.length === 1}
+                                  className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  Remover
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {todosAtributos.some((atributo) => ativo(atributo.id)) ? (
+                    <div className="mt-4 rounded-2xl border border-dashed border-sky-300 bg-sky-50/50 p-4">
+                      <p className="text-sm font-semibold text-slate-700">
+                        Opções dos atributos ativos
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Cadastre as opções separadas por vírgula, por exemplo
+                        Amarelo, Azul, Vermelho. Elas aparecem na lista de cada
+                        variação.
+                      </p>
+
+                      <div className="mt-3 space-y-4">
+                        {todosAtributos
+                          .filter((atributo) => ativo(atributo.id))
+                          .map((atributo) => (
+                            <div key={atributo.id}>
+                              <p className="mb-1 text-xs font-semibold text-slate-600">
+                                {atributo.nome}
+                              </p>
+                              <EditorOpcoes
+                                atributo={atributo}
+                                valor={novaOpcao[atributo.id] ?? ""}
+                                aoAlterarValor={(valor) =>
+                                  setNovaOpcao((atual) => ({
+                                    ...atual,
+                                    [atributo.id]: valor,
+                                  }))
+                                }
+                                aoAdicionar={() => adicionarOpcao(atributo.id)}
+                                aoExcluir={(opcao) =>
+                                  excluirOpcao(atributo.id, opcao)
+                                }
+                              />
+                            </div>
+                          ))}
                       </div>
                     </div>
                   ) : null}
 
-                  <div>
-                    <p className="mb-2 text-sm font-medium text-slate-700">
-                      Imagem do produto
-                    </p>
-                    <p className="-mt-1 mb-2 text-xs text-slate-500">
-                      Sem imagem própria, o produto usa a da subcategoria ou da
-                      categoria.
-                    </p>
-                    <ImagemUpload
-                      valor={produto.imagem}
-                      desabilitado={!ativo("imagem")}
-                      aoAlterar={(imagem) => setProduto({ ...produto, imagem })}
-                    />
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
+                      <p className="text-sm font-medium text-sky-700">
+                        Quantidade total comprada
+                      </p>
+                      <p className="mt-1 text-2xl font-bold text-sky-800">
+                        {quantidadeTotal(produto)} un.
+                      </p>
+                      <p className="mt-1 text-xs text-sky-700">
+                        Soma de todas as variações.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
+                      <p className="text-sm font-medium text-sky-700">
+                        Custo unitário real
+                      </p>
+                      <p className="mt-1 text-2xl font-bold text-sky-800">
+                        {brl.format(custoUnitario)}
+                      </p>
+                      <p className="mt-1 text-xs text-sky-700">
+                        (compra + frete + embalagem) dividido pela quantidade
+                        total.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-3xl border-l-4 border-fuchsia-500 bg-white p-6 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fuchsia-100 text-sm font-bold text-fuchsia-700">
+                      2
+                    </span>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">
+                        Venda
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Custos embutidos, margens e preços válidos para todas as
+                        variações do produto.
+                      </p>
+                    </div>
                   </div>
 
-                  <Campo rotulo="Tipo de compra">
-                    <select
-                      value={produto.tipoCompra}
-                      onChange={(evento) =>
-                        setProduto({
-                          ...produto,
-                          tipoCompra: evento.target.value as TipoCompra,
-                        })
-                      }
-                      className={classeInput}
+                  <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                    <Campo rotulo="Taxa de cartão (%)">
+                      <CampoNumero
+                        valor={produto.taxaCartao}
+                        aoAlterar={(valor) =>
+                          setProduto({ ...produto, taxaCartao: valor })
+                        }
+                        className={classeInput}
+                      />
+                    </Campo>
+
+                    <Campo rotulo="Impostos sobre venda (%)">
+                      <CampoNumero
+                        valor={produto.impostos}
+                        aoAlterar={(valor) =>
+                          setProduto({ ...produto, impostos: valor })
+                        }
+                        className={classeInput}
+                      />
+                    </Campo>
+
+                    <Campo rotulo="Custo fixo rateado (%)">
+                      <CampoNumero
+                        valor={produto.custoFixoRateado}
+                        aoAlterar={(valor) =>
+                          setProduto({ ...produto, custoFixoRateado: valor })
+                        }
+                        className={classeInput}
+                      />
+                    </Campo>
+                  </div>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    {varejoAtivo ? (
+                      <Campo rotulo="Margem desejada no varejo (%)">
+                        <CampoNumero
+                          valor={produto.margemVarejo}
+                          aoAlterar={(valor) =>
+                            setProduto({ ...produto, margemVarejo: valor })
+                          }
+                          className={classeInput}
+                        />
+                      </Campo>
+                    ) : null}
+
+                    {atacadoAtivo ? (
+                      <Campo rotulo="Margem desejada no atacado (%)">
+                        <CampoNumero
+                          valor={produto.margemAtacado}
+                          aoAlterar={(valor) =>
+                            setProduto({ ...produto, margemAtacado: valor })
+                          }
+                          className={classeInput}
+                        />
+                      </Campo>
+                    ) : null}
+
+                    {varejoAtivo ? (
+                      <Campo rotulo="Preço de venda no varejo (R$)">
+                        <CampoNumero
+                          valor={produto.precoVendaVarejo}
+                          aoAlterar={(valor) =>
+                            setProduto({ ...produto, precoVendaVarejo: valor })
+                          }
+                          className={classeInput}
+                        />
+                      </Campo>
+                    ) : null}
+
+                    {atacadoAtivo ? (
+                      <Campo rotulo="Preço de venda no atacado (R$)">
+                        <CampoNumero
+                          valor={produto.precoVendaAtacado}
+                          aoAlterar={(valor) =>
+                            setProduto({ ...produto, precoVendaAtacado: valor })
+                          }
+                          className={classeInput}
+                        />
+                      </Campo>
+                    ) : null}
+                  </div>
+                </div>
+
+                {erroProduto ? (
+                  <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                    {erroProduto}
+                  </p>
+                ) : null}
+
+                <div className="grid gap-3">
+                  <button
+                    onClick={salvarProduto}
+                    className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700"
+                  >
+                    {produto.id ? "Salvar alterações" : "Cadastrar produto"}
+                  </button>
+
+                  {produto.id ? (
+                    <button
+                      onClick={() => {
+                        setErroProduto("");
+                        setProduto(novoProduto(gerarId()));
+                      }}
+                      className="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-100"
                     >
-                      <option value="unitario">Compra unitária</option>
-                      <option value="atacado">Compra em atacado / granel</option>
-                    </select>
-                  </Campo>
+                      Cancelar edição
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
-              <div className="rounded-3xl border-l-4 border-sky-500 bg-white p-6 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-sky-700">
-                    1
-                  </span>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Compra
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Valores do lote e as variações compradas (cor, tamanho,
-                      sabor, SKU e quantidades).
-                    </p>
+              <div className="min-w-0">
+                <div className="h-fit space-y-4 rounded-3xl bg-white p-6 shadow-sm xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Análise de precificação
+                  </h2>
+
+                  <div className="flex flex-wrap gap-2">
+                    {modalidadesAtivas.map((item) => (
+                      <button
+                        key={item.valor}
+                        onClick={() => setModalidadeAnalise(item.valor)}
+                        className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                          modalidadeAnalise === item.valor
+                            ? "bg-purple-600 text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                   </div>
-                </div>
 
-                <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                  <Campo rotulo="Valor total da compra (R$)">
-                    <CampoNumero
-                      valor={produto.valorTotalCompra}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, valorTotalCompra: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-
-                  <Campo rotulo="Frete total do lote (R$)">
-                    <CampoNumero
-                      valor={produto.freteTotal}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, freteTotal: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-
-                  <Campo rotulo="Embalagem total do lote (R$)">
-                    <CampoNumero
-                      valor={produto.embalagemTotal}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, embalagemTotal: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-                </div>
-
-                <div className="mt-5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-slate-700">
-                      Variações compradas
+                  <div className="rounded-2xl bg-purple-50 p-4">
+                    <p className="text-sm font-medium text-purple-700">
+                      Preço sugerido no {modalidadeAnalise}
                     </p>
+                    <p className="mt-1 text-3xl font-bold text-purple-800">
+                      {brl.format(analiseSelecionada.precoSugerido)}
+                    </p>
+                    <p className="mt-1 text-xs text-purple-700">
+                      Considera custo unitário, taxas, impostos, custos fixos e
+                      margem de {analiseSelecionada.margem}%.
+                    </p>
+
                     <button
-                      type="button"
-                      onClick={adicionarVariacao}
-                      className="rounded-lg bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-200"
+                      onClick={aplicarPrecoSugerido}
+                      className="mt-3 rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700"
                     >
-                      + Adicionar variação
+                      Aplicar preço sugerido
                     </button>
                   </div>
 
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-xs text-slate-500">
-                          <th className="py-2 pr-2">SKU</th>
-                          {todosAtributos.map((atributo) => (
-                            <th key={atributo.id} className="py-2 pr-2">
-                              {atributo.nome}
-                            </th>
-                          ))}
-                          <th className="py-2 pr-2">Qtd. comprada</th>
-                          <th className="py-2 pr-2">Estoque</th>
-                          <th className="py-2"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {produto.variacoes.map((variacao) => (
-                          <tr key={variacao.id} className="border-b border-slate-100">
-                            <td className="py-2 pr-2">
-                              <input
-                                value={variacao.sku}
-                                disabled={!ativo("sku")}
-                                onChange={(evento) =>
-                                  atualizarVariacao(variacao.id, {
-                                    sku: evento.target.value,
-                                  })
-                                }
-                                className={`${classeInput} w-28`}
-                                placeholder="SKU"
-                              />
-                            </td>
-                            {todosAtributos.map((atributo) => (
-                              <td key={atributo.id} className="py-2 pr-2">
-                                <select
-                                  value={variacao.valores[atributo.id] ?? ""}
-                                  disabled={!ativo(atributo.id)}
-                                  onChange={(evento) =>
-                                    atualizarValorVariacao(
-                                      variacao.id,
-                                      atributo.id,
-                                      evento.target.value
-                                    )
-                                  }
-                                  className={`${classeInput} w-32`}
-                                >
-                                  <option value="">
-                                    {atributo.opcoes.length === 0
-                                      ? "Sem opções"
-                                      : "Selecione"}
-                                  </option>
-                                  {atributo.opcoes.map((opcao) => (
-                                    <option key={opcao} value={opcao}>
-                                      {opcao}
-                                    </option>
-                                  ))}
-                                  {variacao.valores[atributo.id] &&
-                                  !atributo.opcoes.includes(
-                                    variacao.valores[atributo.id]
-                                  ) ? (
-                                    <option value={variacao.valores[atributo.id]}>
-                                      {variacao.valores[atributo.id]}
-                                    </option>
-                                  ) : null}
-                                </select>
-                              </td>
-                            ))}
-                            <td className="py-2 pr-2">
-                              <CampoNumero
-                                valor={variacao.quantidade}
-                                aoAlterar={(valor) =>
-                                  alterarQuantidadeVariacao(variacao.id, valor)
-                                }
-                                decimais={0}
-                                className={`${classeInput} w-24`}
-                              />
-                            </td>
-                            <td className="py-2 pr-2 font-semibold text-slate-700">
-                              {variacao.estoque}
-                            </td>
-                            <td className="py-2">
-                              <button
-                                type="button"
-                                onClick={() => removerVariacao(variacao.id)}
-                                disabled={produto.variacoes.length === 1}
-                                className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
-                              >
-                                Remover
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {todosAtributos.some((atributo) => ativo(atributo.id)) ? (
-                  <div className="mt-4 rounded-2xl border border-dashed border-sky-300 bg-sky-50/50 p-4">
-                    <p className="text-sm font-semibold text-slate-700">
-                      Opções dos atributos ativos
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Cadastre as opções separadas por vírgula, por exemplo
-                      Amarelo, Azul, Vermelho. Elas aparecem na lista de cada
-                      variação.
-                    </p>
-
-                    <div className="mt-3 space-y-4">
-                      {todosAtributos
-                        .filter((atributo) => ativo(atributo.id))
-                        .map((atributo) => (
-                          <div key={atributo.id}>
-                            <p className="mb-1 text-xs font-semibold text-slate-600">
-                              {atributo.nome}
-                            </p>
-                            <EditorOpcoes
-                              atributo={atributo}
-                              valor={novaOpcao[atributo.id] ?? ""}
-                              aoAlterarValor={(valor) =>
-                                setNovaOpcao((atual) => ({
-                                  ...atual,
-                                  [atributo.id]: valor,
-                                }))
-                              }
-                              aoAdicionar={() => adicionarOpcao(atributo.id)}
-                              aoExcluir={(opcao) =>
-                                excluirOpcao(atributo.id, opcao)
-                              }
-                            />
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
-                    <p className="text-sm font-medium text-sky-700">
-                      Quantidade total comprada
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-sky-800">
-                      {quantidadeTotal(produto)} un.
-                    </p>
-                    <p className="mt-1 text-xs text-sky-700">
-                      Soma de todas as variações.
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
-                    <p className="text-sm font-medium text-sky-700">
-                      Custo unitário real
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-sky-800">
-                      {brl.format(custoUnitario)}
-                    </p>
-                    <p className="mt-1 text-xs text-sky-700">
-                      (compra + frete + embalagem) dividido pela quantidade
-                      total.
-                    </p>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+                    <Card
+                      titulo="Custo unitário"
+                      valor={brl.format(custoUnitario)}
+                      descricao="Custo real por unidade"
+                    />
+                    <Card
+                      titulo="Markup"
+                      valor={`${analiseSelecionada.markup.toFixed(2)}x`}
+                      descricao={`${analiseSelecionada.markupPercentual.toFixed(2)}% sobre o custo`}
+                    />
+                    <Card
+                      titulo="Custos embutidos"
+                      valor={brl.format(analiseSelecionada.custosEmbutidos)}
+                      descricao="Taxas, impostos e custos fixos"
+                    />
+                    <Card
+                      titulo="Lucro bruto"
+                      valor={brl.format(analiseSelecionada.lucroBruto)}
+                      destaque={
+                        analiseSelecionada.lucroBruto >= 0
+                          ? "positivo"
+                          : "negativo"
+                      }
+                      descricao={`Margem bruta: ${analiseSelecionada.margemBruta.toFixed(2)}%`}
+                    />
+                    <Card
+                      titulo="Lucro líquido"
+                      valor={brl.format(analiseSelecionada.lucroLiquido)}
+                      destaque={
+                        analiseSelecionada.lucroLiquido >= 0
+                          ? "positivo"
+                          : "negativo"
+                      }
+                      descricao={`Margem líquida: ${analiseSelecionada.margemLiquida.toFixed(2)}%`}
+                    />
+                    <Card
+                      titulo="Diferença do preço praticado"
+                      valor={brl.format(analiseSelecionada.diferencaPreco)}
+                      destaque={
+                        analiseSelecionada.diferencaPreco >= 0
+                          ? "positivo"
+                          : "negativo"
+                      }
+                      descricao="Comparado ao preço sugerido"
+                    />
                   </div>
                 </div>
               </div>
+            </section>
 
-              <div className="rounded-3xl border-l-4 border-fuchsia-500 bg-white p-6 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-fuchsia-100 text-sm font-bold text-fuchsia-700">
-                    2
-                  </span>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Venda
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Custos embutidos, margens e preços válidos para todas as
-                      variações do produto.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                  <Campo rotulo="Taxa de cartão (%)">
-                    <CampoNumero
-                      valor={produto.taxaCartao}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, taxaCartao: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-
-                  <Campo rotulo="Impostos sobre venda (%)">
-                    <CampoNumero
-                      valor={produto.impostos}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, impostos: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-
-                  <Campo rotulo="Custo fixo rateado (%)">
-                    <CampoNumero
-                      valor={produto.custoFixoRateado}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, custoFixoRateado: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-                </div>
-
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  {varejoAtivo ? (
-<Campo rotulo="Margem desejada no varejo (%)">
-                    <CampoNumero
-                      valor={produto.margemVarejo}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, margemVarejo: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-) : null}
-
-                  {atacadoAtivo ? (
-<Campo rotulo="Margem desejada no atacado (%)">
-                    <CampoNumero
-                      valor={produto.margemAtacado}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, margemAtacado: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-) : null}
-
-                  {varejoAtivo ? (
-<Campo rotulo="Preço de venda no varejo (R$)">
-                    <CampoNumero
-                      valor={produto.precoVendaVarejo}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, precoVendaVarejo: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-) : null}
-
-                  {atacadoAtivo ? (
-<Campo rotulo="Preço de venda no atacado (R$)">
-                    <CampoNumero
-                      valor={produto.precoVendaAtacado}
-                      aoAlterar={(valor) =>
-                        setProduto({ ...produto, precoVendaAtacado: valor })
-                      }
-                      className={classeInput}
-                    />
-                  </Campo>
-) : null}
-                </div>
-              </div>
-
-              {erroProduto ? (
-                <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-                  {erroProduto}
-                </p>
-              ) : null}
-
-              <div className="grid gap-3">
-                <button
-                  onClick={salvarProduto}
-                  className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700"
-                >
-                  {produto.id ? "Salvar alterações" : "Cadastrar produto"}
-                </button>
-
-                {produto.id ? (
-                  <button
-                    onClick={() => {
-                      setErroProduto("");
-                      setProduto(novoProduto(gerarId()));
-                    }}
-                    className="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:bg-slate-100"
-                  >
-                    Cancelar edição
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="min-w-0">
-  <div className="h-fit space-y-4 rounded-3xl bg-white p-6 shadow-sm xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">
-              <h2 className="text-lg font-bold text-slate-900">
-                Análise de precificação
-              </h2>
-
-              <div className="flex flex-wrap gap-2">
-                {modalidadesAtivas.map((item) => (
-                  <button
-                    key={item.valor}
-                    onClick={() => setModalidadeAnalise(item.valor)}
-                    className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                      modalidadeAnalise === item.valor
-                        ? "bg-purple-600 text-white"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="rounded-2xl bg-purple-50 p-4">
-                <p className="text-sm font-medium text-purple-700">
-                  Preço sugerido no {modalidadeAnalise}
-                </p>
-                <p className="mt-1 text-3xl font-bold text-purple-800">
-                  {brl.format(analiseSelecionada.precoSugerido)}
-                </p>
-                <p className="mt-1 text-xs text-purple-700">
-                  Considera custo unitário, taxas, impostos, custos fixos e
-                  margem de {analiseSelecionada.margem}%.
-                </p>
-
-                <button
-                  onClick={aplicarPrecoSugerido}
-                  className="mt-3 rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700"
-                >
-                  Aplicar preço sugerido
-                </button>
-              </div>
-
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
-                <Card
-                  titulo="Custo unitário"
-                  valor={brl.format(custoUnitario)}
-                  descricao="Custo real por unidade"
-                />
-                <Card
-                  titulo="Markup"
-                  valor={`${analiseSelecionada.markup.toFixed(2)}x`}
-                  descricao={`${analiseSelecionada.markupPercentual.toFixed(2)}% sobre o custo`}
-                />
-                <Card
-                  titulo="Custos embutidos"
-                  valor={brl.format(analiseSelecionada.custosEmbutidos)}
-                  descricao="Taxas, impostos e custos fixos"
-                />
-                <Card
-                  titulo="Lucro bruto"
-                  valor={brl.format(analiseSelecionada.lucroBruto)}
-                  destaque={
-                    analiseSelecionada.lucroBruto >= 0 ? "positivo" : "negativo"
-                  }
-                  descricao={`Margem bruta: ${analiseSelecionada.margemBruta.toFixed(2)}%`}
-                />
-                <Card
-                  titulo="Lucro líquido"
-                  valor={brl.format(analiseSelecionada.lucroLiquido)}
-                  destaque={
-                    analiseSelecionada.lucroLiquido >= 0
-                      ? "positivo"
-                      : "negativo"
-                  }
-                  descricao={`Margem líquida: ${analiseSelecionada.margemLiquida.toFixed(2)}%`}
-                />
-                <Card
-                  titulo="Diferença do preço praticado"
-                  valor={brl.format(analiseSelecionada.diferencaPreco)}
-                  destaque={
-                    analiseSelecionada.diferencaPreco >= 0
-                      ? "positivo"
-                      : "negativo"
-                  }
-                  descricao="Comparado ao preço sugerido"
-                />
-              </div>
-            </div>
-          </div>
-
-          </section>
-
-          <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
+            <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
               <h2 className="text-lg font-bold text-slate-900">
                 Produtos cadastrados
               </h2>
@@ -3426,17 +3594,17 @@ export default function PaginaPrecificacaoBeleza() {
                         <th className="py-3">Variações e estoque</th>
                         <th className="py-3">Custo unit.</th>
                         {varejoAtivo ? (
-<>
-<th className="py-3">Varejo</th>
-                        <th className="py-3">Lucro varejo</th>
-</>
-) : null}
+                          <>
+                            <th className="py-3">Varejo</th>
+                            <th className="py-3">Lucro varejo</th>
+                          </>
+                        ) : null}
                         {atacadoAtivo ? (
-<>
-<th className="py-3">Atacado</th>
-                        <th className="py-3">Lucro atacado</th>
-</>
-) : null}
+                          <>
+                            <th className="py-3">Atacado</th>
+                            <th className="py-3">Lucro atacado</th>
+                          </>
+                        ) : null}
                         <th className="py-3">Ações</th>
                       </tr>
                     </thead>
@@ -3461,13 +3629,19 @@ export default function PaginaPrecificacaoBeleza() {
                               </div>
                             </td>
                             <td className="py-3">
-                              <p>{item.categoriaId ? nomeCategoria(item.categoriaId) : "—"}</p>
+                              <p>
+                                {item.categoriaId
+                                  ? nomeCategoria(item.categoriaId)
+                                  : "—"}
+                              </p>
                               {item.subcategoriaId ? (
                                 <p className="text-xs text-slate-500">
-                                  {nomeSubcategoria(
-                                    item.categoriaId,
-                                    item.subcategoriaId
-                                  ).split(" › ")[1]}
+                                  {
+                                    nomeSubcategoria(
+                                      item.categoriaId,
+                                      item.subcategoriaId,
+                                    ).split(" › ")[1]
+                                  }
                                 </p>
                               ) : null}
                             </td>
@@ -3500,12 +3674,17 @@ export default function PaginaPrecificacaoBeleza() {
                                   <span
                                     key={variacao.id}
                                     className={`rounded-full px-2 py-1 text-xs font-medium ${
-                                      variacao.estoque <= config.comercial.estoqueBaixo
+                                      variacao.estoque <=
+                                      config.comercial.estoqueBaixo
                                         ? "bg-amber-100 text-amber-800"
                                         : "bg-slate-100 text-slate-700"
                                     }`}
                                   >
-                                    {rotuloVariacao(item, variacao, todosAtributos)}
+                                    {rotuloVariacao(
+                                      item,
+                                      variacao,
+                                      todosAtributos,
+                                    )}
                                     {variacao.sku ? ` • ${variacao.sku}` : ""} (
                                     {variacao.estoque})
                                   </span>
@@ -3519,37 +3698,37 @@ export default function PaginaPrecificacaoBeleza() {
                               {brl.format(calcularCustoUnitario(item))}
                             </td>
                             {varejoAtivo ? (
-<>
-<td className="py-3">
-                              {brl.format(item.precoVendaVarejo)}
-                            </td>
-                            <td
-                              className={`py-3 font-semibold ${
-                                varejo.lucroLiquido >= 0
-                                  ? "text-emerald-600"
-                                  : "text-rose-600"
-                              }`}
-                            >
-                              {brl.format(varejo.lucroLiquido)}
-                            </td>
-</>
-) : null}
+                              <>
+                                <td className="py-3">
+                                  {brl.format(item.precoVendaVarejo)}
+                                </td>
+                                <td
+                                  className={`py-3 font-semibold ${
+                                    varejo.lucroLiquido >= 0
+                                      ? "text-emerald-600"
+                                      : "text-rose-600"
+                                  }`}
+                                >
+                                  {brl.format(varejo.lucroLiquido)}
+                                </td>
+                              </>
+                            ) : null}
                             {atacadoAtivo ? (
-<>
-<td className="py-3">
-                              {brl.format(item.precoVendaAtacado)}
-                            </td>
-                            <td
-                              className={`py-3 font-semibold ${
-                                atacado.lucroLiquido >= 0
-                                  ? "text-emerald-600"
-                                  : "text-rose-600"
-                              }`}
-                            >
-                              {brl.format(atacado.lucroLiquido)}
-                            </td>
-</>
-) : null}
+                              <>
+                                <td className="py-3">
+                                  {brl.format(item.precoVendaAtacado)}
+                                </td>
+                                <td
+                                  className={`py-3 font-semibold ${
+                                    atacado.lucroLiquido >= 0
+                                      ? "text-emerald-600"
+                                      : "text-rose-600"
+                                  }`}
+                                >
+                                  {brl.format(atacado.lucroLiquido)}
+                                </td>
+                              </>
+                            ) : null}
                             <td className="py-3">
                               <div className="flex gap-2">
                                 <button
@@ -3585,8 +3764,8 @@ export default function PaginaPrecificacaoBeleza() {
                   Nova categoria
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  A imagem aparece nos filtros do PDV, nos gráficos do dashboard e
-                  serve de imagem padrão para produtos sem foto.
+                  A imagem aparece nos filtros do PDV, nos gráficos do dashboard
+                  e serve de imagem padrão para produtos sem foto.
                 </p>
 
                 <div className="mt-5 grid gap-4">
@@ -3643,7 +3822,7 @@ export default function PaginaPrecificacaoBeleza() {
                           </p>
 
                           {atributosBase.some(
-                            (base) => base.id === atributo.id
+                            (base) => base.id === atributo.id,
                           ) ? (
                             <span className="rounded-full bg-purple-100 px-2 py-1 text-[10px] font-semibold text-purple-800">
                               Padrão
@@ -3679,7 +3858,9 @@ export default function PaginaPrecificacaoBeleza() {
                   <div className="mt-4 flex gap-2 border-t border-slate-200 pt-4">
                     <input
                       value={novoAtributo}
-                      onChange={(evento) => setNovoAtributo(evento.target.value)}
+                      onChange={(evento) =>
+                        setNovoAtributo(evento.target.value)
+                      }
                       className={`${classeInput} min-w-0 flex-1`}
                       placeholder="Novo atributo. Ex.: Material"
                     />
@@ -3751,7 +3932,7 @@ export default function PaginaPrecificacaoBeleza() {
                                     alterarImagemSubcategoria(
                                       categoria.id,
                                       sub.id,
-                                      imagem
+                                      imagem,
                                     )
                                   }
                                   tamanho="h-12 w-12"
@@ -3826,7 +4007,9 @@ export default function PaginaPrecificacaoBeleza() {
           <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
               <h2 className="text-lg font-bold text-slate-900">
-                {fornecedorForm.id ? "Editar fornecedor" : "Cadastrar fornecedor"}
+                {fornecedorForm.id
+                  ? "Editar fornecedor"
+                  : "Cadastrar fornecedor"}
               </h2>
 
               <div className="mt-5 grid gap-4">
@@ -3924,7 +4107,9 @@ export default function PaginaPrecificacaoBeleza() {
                   onClick={salvarFornecedor}
                   className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700"
                 >
-                  {fornecedorForm.id ? "Salvar alterações" : "Cadastrar fornecedor"}
+                  {fornecedorForm.id
+                    ? "Salvar alterações"
+                    : "Cadastrar fornecedor"}
                 </button>
 
                 {fornecedorForm.id ? (
@@ -3983,7 +4168,7 @@ export default function PaginaPrecificacaoBeleza() {
                     })
                     .map((item) => {
                       const vinculados = produtos.filter(
-                        (produtoItem) => produtoItem.fornecedorId === item.id
+                        (produtoItem) => produtoItem.fornecedorId === item.id,
                       );
                       const investido = vinculados.reduce(
                         (soma, produtoItem) =>
@@ -3991,11 +4176,11 @@ export default function PaginaPrecificacaoBeleza() {
                           produtoItem.valorTotalCompra +
                           produtoItem.freteTotal +
                           produtoItem.embalagemTotal,
-                        0
+                        0,
                       );
                       const unidades = vinculados.reduce(
                         (soma, produtoItem) => soma + estoqueTotal(produtoItem),
-                        0
+                        0,
                       );
 
                       return (
@@ -4045,25 +4230,33 @@ export default function PaginaPrecificacaoBeleza() {
                               <p>📍 {resumoEndereco(item)}</p>
                             ) : null}
                             {item.observacoes ? (
-                              <p className="text-slate-500">{item.observacoes}</p>
+                              <p className="text-slate-500">
+                                {item.observacoes}
+                              </p>
                             ) : null}
                           </div>
 
                           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                             <div className="min-w-0 rounded-xl bg-slate-50 p-2">
-                              <p className="text-[11px] text-slate-500">Produtos</p>
+                              <p className="text-[11px] text-slate-500">
+                                Produtos
+                              </p>
                               <p className="text-sm font-bold text-slate-800">
                                 {vinculados.length}
                               </p>
                             </div>
                             <div className="min-w-0 rounded-xl bg-slate-50 p-2">
-                              <p className="text-[11px] text-slate-500">Em estoque</p>
+                              <p className="text-[11px] text-slate-500">
+                                Em estoque
+                              </p>
                               <p className="text-sm font-bold text-slate-800">
                                 {unidades} un.
                               </p>
                             </div>
                             <div className="min-w-0 rounded-xl bg-slate-50 p-2">
-                              <p className="text-[11px] text-slate-500">Investido</p>
+                              <p className="text-[11px] text-slate-500">
+                                Investido
+                              </p>
                               <p className="break-words text-sm font-bold text-slate-800">
                                 {brl.format(investido)}
                               </p>
@@ -4086,6 +4279,7 @@ export default function PaginaPrecificacaoBeleza() {
                   ["empresa", "Empresa"],
                   ["comercial", "Regras comerciais"],
                   ["cupom", "Cupom"],
+                  ["login", "Tela de login"],
                   ["aparencia", "Aparência"],
                   ["dados", "Dados e backup"],
                 ] as const
@@ -4107,7 +4301,9 @@ export default function PaginaPrecificacaoBeleza() {
             {secaoConfig === "empresa" ? (
               <div className="grid items-start gap-6 xl:grid-cols-2">
                 <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
-                  <h2 className="text-lg font-bold text-slate-900">Identidade</h2>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Identidade
+                  </h2>
                   <p className="mt-1 text-xs text-slate-500">
                     Nome, logo e slogan aparecem no cabeçalho do sistema e no
                     cupom.
@@ -4120,7 +4316,9 @@ export default function PaginaPrecificacaoBeleza() {
                       </p>
                       <ImagemUpload
                         valor={config.empresa.logo}
-                        aoAlterar={(logo) => atualizarConfig("empresa", { logo })}
+                        aoAlterar={(logo) =>
+                          atualizarConfig("empresa", { logo })
+                        }
                         tamanho="h-24 w-24"
                       />
                     </div>
@@ -4233,7 +4431,9 @@ export default function PaginaPrecificacaoBeleza() {
                       <CampoNumero
                         valor={config.comercial.custoFixoRateado}
                         aoAlterar={(valor) =>
-                          atualizarConfig("comercial", { custoFixoRateado: valor })
+                          atualizarConfig("comercial", {
+                            custoFixoRateado: valor,
+                          })
                         }
                         className={classeInput}
                       />
@@ -4244,7 +4444,9 @@ export default function PaginaPrecificacaoBeleza() {
                         <CampoNumero
                           valor={config.comercial.margemVarejo}
                           aoAlterar={(valor) =>
-                            atualizarConfig("comercial", { margemVarejo: valor })
+                            atualizarConfig("comercial", {
+                              margemVarejo: valor,
+                            })
                           }
                           className={classeInput}
                         />
@@ -4256,7 +4458,9 @@ export default function PaginaPrecificacaoBeleza() {
                         <CampoNumero
                           valor={config.comercial.margemAtacado}
                           aoAlterar={(valor) =>
-                            atualizarConfig("comercial", { margemAtacado: valor })
+                            atualizarConfig("comercial", {
+                              margemAtacado: valor,
+                            })
                           }
                           className={classeInput}
                         />
@@ -4302,7 +4506,9 @@ export default function PaginaPrecificacaoBeleza() {
                         <CampoNumero
                           valor={config.comercial.estoqueBaixo}
                           aoAlterar={(valor) =>
-                            atualizarConfig("comercial", { estoqueBaixo: valor })
+                            atualizarConfig("comercial", {
+                              estoqueBaixo: valor,
+                            })
                           }
                           decimais={0}
                           className={classeInput}
@@ -4340,7 +4546,9 @@ export default function PaginaPrecificacaoBeleza() {
                           <Caixa
                             key={forma}
                             rotulo={forma}
-                            marcado={config.comercial.formasAtivas[forma] !== false}
+                            marcado={
+                              config.comercial.formasAtivas[forma] !== false
+                            }
                             aoAlterar={(valor) =>
                               alternarFormaPagamento(forma, valor)
                             }
@@ -4354,14 +4562,16 @@ export default function PaginaPrecificacaoBeleza() {
                         value={config.comercial.formaPagamentoPadrao}
                         onChange={(evento) =>
                           atualizarConfig("comercial", {
-                            formaPagamentoPadrao: evento.target.value as FormaPagamento,
+                            formaPagamentoPadrao: evento.target
+                              .value as FormaPagamento,
                           })
                         }
                         className={classeInput}
                       >
                         {formasPagamento
                           .filter(
-                            (forma) => config.comercial.formasAtivas[forma] !== false
+                            (forma) =>
+                              config.comercial.formasAtivas[forma] !== false,
                           )
                           .map((forma) => (
                             <option key={forma} value={forma}>
@@ -4395,7 +4605,9 @@ export default function PaginaPrecificacaoBeleza() {
                       <input
                         value={config.cupom.titulo}
                         onChange={(evento) =>
-                          atualizarConfig("cupom", { titulo: evento.target.value })
+                          atualizarConfig("cupom", {
+                            titulo: evento.target.value,
+                          })
                         }
                         className={classeInput}
                       />
@@ -4405,7 +4617,9 @@ export default function PaginaPrecificacaoBeleza() {
                       <textarea
                         value={config.cupom.rodape}
                         onChange={(evento) =>
-                          atualizarConfig("cupom", { rodape: evento.target.value })
+                          atualizarConfig("cupom", {
+                            rodape: evento.target.value,
+                          })
                         }
                         className={`${classeInput} min-h-[88px] resize-y`}
                       />
@@ -4523,7 +4737,9 @@ export default function PaginaPrecificacaoBeleza() {
                                 title={`${familia.id}-${tom}`}
                                 className="h-full flex-1"
                                 style={{
-                                  backgroundColor: corAtual(`${familia.id}-${tom}`),
+                                  backgroundColor: corAtual(
+                                    `${familia.id}-${tom}`,
+                                  ),
                                 }}
                               />
                             ))}
@@ -4592,7 +4808,9 @@ export default function PaginaPrecificacaoBeleza() {
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
-                            value={config.aparencia.corFundo || corAtual("slate-100")}
+                            value={
+                              config.aparencia.corFundo || corAtual("slate-100")
+                            }
                             onChange={(evento) =>
                               atualizarConfig("aparencia", {
                                 corFundo: evento.target.value,
@@ -4615,7 +4833,9 @@ export default function PaginaPrecificacaoBeleza() {
                         rotulo="Cabeçalho com degradê (primária + secundária)"
                         marcado={config.aparencia.cabecalhoGradiente}
                         aoAlterar={(valor) =>
-                          atualizarConfig("aparencia", { cabecalhoGradiente: valor })
+                          atualizarConfig("aparencia", {
+                            cabecalhoGradiente: valor,
+                          })
                         }
                       />
 
@@ -4743,7 +4963,9 @@ export default function PaginaPrecificacaoBeleza() {
                                 key={tom}
                                 className="h-full flex-1"
                                 style={{
-                                  backgroundColor: corAtual(`${familia.id}-${tom}`),
+                                  backgroundColor: corAtual(
+                                    `${familia.id}-${tom}`,
+                                  ),
                                 }}
                               />
                             ))}
@@ -4753,7 +4975,8 @@ export default function PaginaPrecificacaoBeleza() {
                         <div className="mt-4 grid gap-3 md:grid-cols-2">
                           {familia.tons.map((tom) => {
                             const token = `${familia.id}-${tom}`;
-                            const alterada = config.aparencia.cores[token] !== undefined;
+                            const alterada =
+                              config.aparencia.cores[token] !== undefined;
 
                             return (
                               <div
@@ -4801,6 +5024,10 @@ export default function PaginaPrecificacaoBeleza() {
               </div>
             ) : null}
 
+            {secaoConfig === "login" ? (
+              <ConfiguracaoLogin config={config} />
+            ) : null}
+
             {secaoConfig === "dados" ? (
               <div className="grid items-start gap-6 xl:grid-cols-2">
                 <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
@@ -4808,8 +5035,8 @@ export default function PaginaPrecificacaoBeleza() {
                     Backup e restauração
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Os dados ficam salvos neste navegador. Exporte um backup
-                    com frequência e antes de trocar de computador ou limpar o
+                    Os dados ficam salvos neste navegador. Exporte um backup com
+                    frequência e antes de trocar de computador ou limpar o
                     navegador.
                   </p>
 
@@ -4854,7 +5081,13 @@ export default function PaginaPrecificacaoBeleza() {
                   <div className="mt-5 grid grid-cols-2 gap-3">
                     {[
                       ["Produtos", produtos.length],
-                      ["Variações", produtos.reduce((soma, item) => soma + item.variacoes.length, 0)],
+                      [
+                        "Variações",
+                        produtos.reduce(
+                          (soma, item) => soma + item.variacoes.length,
+                          0,
+                        ),
+                      ],
                       ["Vendas (itens)", vendas.length],
                       ["Cupons", cupons.length],
                       ["Fornecedores", fornecedores.length],
@@ -4988,20 +5221,27 @@ export default function PaginaPrecificacaoBeleza() {
                             </p>
                             {item.variacoes.some(
                               (variacao) =>
-                                rotuloVariacao(item, variacao, todosAtributos) !==
-                                "Único"
+                                rotuloVariacao(
+                                  item,
+                                  variacao,
+                                  todosAtributos,
+                                ) !== "Único",
                             ) ? (
                               <p className="truncate text-[11px] text-slate-400">
                                 {item.variacoes
                                   .map((variacao) =>
-                                    rotuloVariacao(item, variacao, todosAtributos)
+                                    rotuloVariacao(
+                                      item,
+                                      variacao,
+                                      todosAtributos,
+                                    ),
                                   )
                                   .join(" · ")}
                               </p>
                             ) : null}
                             <p className="text-xs font-semibold text-purple-700">
                               {brl.format(
-                                precoProduto(item, itemPdv.modalidade)
+                                precoProduto(item, itemPdv.modalidade),
                               )}
                             </p>
                             <p
@@ -5042,7 +5282,7 @@ export default function PaginaPrecificacaoBeleza() {
                           ? produtoPdv.subcategoriaId
                             ? nomeSubcategoria(
                                 produtoPdv.categoriaId,
-                                produtoPdv.subcategoriaId
+                                produtoPdv.subcategoriaId,
                               )
                             : nomeCategoria(produtoPdv.categoriaId)
                           : "Sem categoria"}
@@ -5061,7 +5301,10 @@ export default function PaginaPrecificacaoBeleza() {
                       value={itemPdv.varianteId}
                       disabled={!produtoPdv}
                       onChange={(evento) =>
-                        setItemPdv({ ...itemPdv, varianteId: evento.target.value })
+                        setItemPdv({
+                          ...itemPdv,
+                          varianteId: evento.target.value,
+                        })
                       }
                       className={classeInput}
                     >
@@ -5072,7 +5315,11 @@ export default function PaginaPrecificacaoBeleza() {
                           value={variacao.id}
                           disabled={variacao.estoque <= 0}
                         >
-                          {rotuloVariacao(produtoPdv!, variacao, todosAtributos)}
+                          {rotuloVariacao(
+                            produtoPdv!,
+                            variacao,
+                            todosAtributos,
+                          )}
                           {variacao.sku ? ` • ${variacao.sku}` : ""} — estoque{" "}
                           {variacao.estoque}
                         </option>
@@ -5167,10 +5414,10 @@ export default function PaginaPrecificacaoBeleza() {
                       <tbody>
                         {carrinho.map((item, indice) => {
                           const produtoItem = produtos.find(
-                            (p) => p.id === item.produtoId
+                            (p) => p.id === item.produtoId,
                           );
                           const variacaoItem = produtoItem?.variacoes.find(
-                            (v) => v.id === item.varianteId
+                            (v) => v.id === item.varianteId,
                           );
 
                           return (
@@ -5181,7 +5428,11 @@ export default function PaginaPrecificacaoBeleza() {
                               <td className="py-3">
                                 <div className="flex items-center gap-3">
                                   <Miniatura
-                                    src={produtoItem ? imagemDoProduto(produtoItem) : ""}
+                                    src={
+                                      produtoItem
+                                        ? imagemDoProduto(produtoItem)
+                                        : ""
+                                    }
                                     nome={produtoItem?.nome ?? "?"}
                                   />
                                   <div>
@@ -5193,7 +5444,7 @@ export default function PaginaPrecificacaoBeleza() {
                                         ? rotuloVariacao(
                                             produtoItem,
                                             variacaoItem,
-                                            todosAtributos
+                                            todosAtributos,
                                           )
                                         : "—"}
                                       {variacaoItem?.sku
@@ -5212,7 +5463,7 @@ export default function PaginaPrecificacaoBeleza() {
                               </td>
                               <td className="py-3 font-semibold">
                                 {brl.format(
-                                  item.quantidade * item.precoPraticado
+                                  item.quantidade * item.precoPraticado,
                                 )}
                               </td>
                               <td className="py-3">
@@ -5254,12 +5505,14 @@ export default function PaginaPrecificacaoBeleza() {
                   className={classeInput}
                 >
                   {formasPagamento
-                  .filter((item) => config.comercial.formasAtivas[item] !== false)
-                  .map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
+                    .filter(
+                      (item) => config.comercial.formasAtivas[item] !== false,
+                    )
+                    .map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
                 </select>
               </Campo>
 
@@ -5442,7 +5695,9 @@ export default function PaginaPrecificacaoBeleza() {
                     style={{
                       width: `${Math.min(
                         100,
-                        (indicadores.faturamentoMes / config.comercial.metaMensal) * 100
+                        (indicadores.faturamentoMes /
+                          config.comercial.metaMensal) *
+                          100,
                       )}%`,
                     }}
                   />
@@ -5450,7 +5705,8 @@ export default function PaginaPrecificacaoBeleza() {
 
                 <p className="mt-2 text-xs text-slate-500">
                   {Math.round(
-                    (indicadores.faturamentoMes / config.comercial.metaMensal) * 100
+                    (indicadores.faturamentoMes / config.comercial.metaMensal) *
+                      100,
                   )}
                   % da meta atingida.
                 </p>
@@ -5608,7 +5864,8 @@ export default function PaginaPrecificacaoBeleza() {
                   Estoque baixo
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Variações com {config.comercial.estoqueBaixo} unidades ou menos.
+                  Variações com {config.comercial.estoqueBaixo} unidades ou
+                  menos.
                 </p>
 
                 {indicadores.estoqueBaixo.length === 0 ? (

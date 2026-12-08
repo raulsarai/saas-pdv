@@ -12,7 +12,8 @@ import {
   salvarSessao,
 } from "../lib/autenticacao";
 import type { Sessao, TemaLogin } from "../lib/autenticacao";
-import { ConfigLogin, linkContato, carregarConfigLogin } from "../lib/configLogin";
+import { carregarConfigLogin, linkContato } from "../lib/configLogin";
+import type { ConfigLogin } from "../lib/configLogin";
 
 function estiloDoTema(tema: TemaLogin) {
   const estilo: Record<string, string> = {};
@@ -48,10 +49,7 @@ function estiloDoPainel(login: ConfigLogin): CSSProperties {
   } else if (login.fundoPainel === "primaria") {
     estilo.background = "var(--color-purple-600, #9333ea)";
   } else if (login.fundoPainel === "imagem" && login.imagemFundo) {
-    estilo.backgroundImage = `url(${login.imagemFundo})`;
-    estilo.backgroundSize = "cover";
-    estilo.backgroundPosition = "center";
-    estilo.backgroundColor = "var(--color-purple-600, #9333ea)";
+    estilo.backgroundColor = login.corPainel;
   } else {
     estilo.background = `linear-gradient(${login.anguloDegrade}deg, var(--color-fuchsia-600, #c026d3), var(--color-purple-600, #9333ea))`;
   }
@@ -170,6 +168,48 @@ export function TelaLogin({
     setSenha("");
   }
 
+  function renderSlogan(
+    posicao: ConfigLogin["posicaoSlogan"],
+    dentroDoCartao: boolean,
+    limitar = false
+  ) {
+    if (!login.mostrarSlogan || !sloganFinal || login.posicaoSlogan !== posicao) {
+      return null;
+    }
+
+    const alinhamento =
+      login.alinhamentoSlogan === "herdar"
+        ? login.alinhamentoMarca
+        : login.alinhamentoSlogan;
+
+    const alinhar = {
+      esquerda: "text-left",
+      centro: "mx-auto text-center",
+      direita: "ml-auto text-right",
+    }[alinhamento];
+
+    const tamanho = {
+      pequeno: "text-sm",
+      medio: "text-base",
+      grande: "text-xl",
+      gigante: "text-2xl",
+    }[login.tamanhoSlogan];
+
+    const espaco =
+      posicao === "acima-nome" ? "mb-2" : posicao === "abaixo-nome" ? "mt-2" : "";
+
+    return (
+      <p
+        style={limitar ? { maxWidth: login.larguraCartao } : undefined}
+        className={`w-full ${limitar ? "" : "max-w-md"} ${tamanho} ${alinhar} ${espaco} ${
+          dentroDoCartao ? "text-slate-500" : "opacity-85"
+        }`}
+      >
+        {sloganFinal}
+      </p>
+    );
+  }
+
   function renderMarca(dentroDoCartao: boolean) {
     const alinhar = {
       esquerda: "items-start text-left",
@@ -193,8 +233,12 @@ export function TelaLogin({
 
     const circular = login.formaLogo === "circular";
     const moldura = login.fundoBrancoLogo ? "bg-white p-2 shadow-lg" : "";
-    const temTexto =
-      login.mostrarNome || (login.mostrarSlogan && Boolean(sloganFinal));
+    const sloganNaMarca =
+      login.mostrarSlogan &&
+      Boolean(sloganFinal) &&
+      (login.posicaoSlogan === "acima-nome" ||
+        login.posicaoSlogan === "abaixo-nome");
+    const temTexto = login.mostrarNome || sloganNaMarca;
 
     if (!login.mostrarLogo && !temTexto) return null;
 
@@ -235,7 +279,8 @@ export function TelaLogin({
         ) : null}
 
         {temTexto ? (
-          <div>
+          <div className="w-full">
+            {renderSlogan("acima-nome", dentroDoCartao)}
             {login.mostrarNome ? (
               <h1
                 className={`font-bold ${tamanhoNome} ${
@@ -245,15 +290,7 @@ export function TelaLogin({
                 {nomeFinal}
               </h1>
             ) : null}
-            {login.mostrarSlogan && sloganFinal ? (
-              <p
-                className={`mt-2 max-w-md ${
-                  dentroDoCartao ? "text-slate-500" : "opacity-85"
-                }`}
-              >
-                {sloganFinal}
-              </p>
-            ) : null}
+            {renderSlogan("abaixo-nome", dentroDoCartao)}
           </div>
         ) : null}
       </div>
@@ -466,16 +503,49 @@ export function TelaLogin({
       ? { backgroundColor: tema.corFundo }
       : {};
 
-  const sobreposicao =
-    login.fundoPainel === "imagem" && login.imagemFundo ? (
+  const comImagem = login.fundoPainel === "imagem" && Boolean(login.imagemFundo);
+  const origemImagem = `${login.posicaoImagemX}% ${login.posicaoImagemY}%`;
+
+  const camadasFundo = comImagem ? (
+    <>
+      {login.ajusteImagemFundo === "repetir" ? (
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `url(${login.imagemFundo})`,
+            backgroundRepeat: "repeat",
+            backgroundSize: `${login.escalaImagemFundo}% auto`,
+            backgroundPosition: origemImagem,
+          }}
+        />
+      ) : (
+        <div className="absolute inset-0 overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={login.imagemFundo}
+            alt=""
+            className={`h-full w-full ${
+              login.ajusteImagemFundo === "ajustar"
+                ? "object-contain"
+                : "object-cover"
+            }`}
+            style={{
+              objectPosition: origemImagem,
+              transform: `scale(${login.escalaImagemFundo / 100})`,
+              transformOrigin: origemImagem,
+            }}
+          />
+        </div>
+      )}
       <div
         className="absolute inset-0"
         style={{
-          background: "var(--color-purple-600, #9333ea)",
+          background: login.corPainel,
           opacity: login.sobreposicaoImagem / 100,
         }}
       />
-    ) : null;
+    </>
+  ) : null;
 
   if (login.layout === "centralizado") {
     const justificar = {
@@ -490,13 +560,15 @@ export function TelaLogin({
         style={{ ...estilo, ...estiloPainel }}
         className={`relative w-full overflow-hidden ${alturaClasse}`}
       >
-        {sobreposicao}
+        {camadasFundo}
         <div
           className={`relative flex flex-col justify-center gap-6 p-6 ${alturaClasse} ${
-            compacto ? "items-center" : justificar
-          } ${compacto ? "" : "px-6 md:px-20"}`}
+            compacto ? "items-center" : `${justificar} px-6 md:px-20`
+          }`}
         >
+          {renderSlogan("topo-painel", false, true)}
           {renderFormulario()}
+          {renderSlogan("rodape-painel", false, true)}
           <div className="w-full max-w-md">{renderExtras()}</div>
           {rodape}
         </div>
@@ -520,14 +592,18 @@ export function TelaLogin({
     <div
       key="painel"
       style={estiloPainel}
-      className={`relative flex flex-col justify-center gap-8 ${
+      className={`relative flex flex-col gap-8 overflow-hidden ${
         compacto ? "p-8" : "p-16"
       }`}
     >
-      {sobreposicao}
-      <div className="relative flex flex-col gap-8">
-        {renderMarca(false)}
-        {renderExtras()}
+      {camadasFundo}
+      <div className="relative flex flex-1 flex-col gap-8">
+        {renderSlogan("topo-painel", false)}
+        <div className="my-auto flex flex-col gap-8">
+          {renderMarca(false)}
+          {renderExtras()}
+        </div>
+        {renderSlogan("rodape-painel", false)}
       </div>
     </div>
   );

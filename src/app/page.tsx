@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toBlob } from "html-to-image";
 import CampoNumero from "./components/CampoNumero";
 import ConfiguracaoLogin from "./components/ConfiguracaoLogin";
+import { confirmarSenhaSessao } from "./lib/autenticacao";
 
 type Modalidade = "varejo" | "atacado";
 type TipoCompra = "unitario" | "atacado";
@@ -1283,6 +1284,11 @@ export default function PaginaPrecificacaoBeleza() {
     "empresa" | "comercial" | "cupom" | "aparencia" | "login" | "dados"
   >("empresa");
   const [mensagemDados, setMensagemDados] = useState("");
+  const [modoCaixa, setModoCaixa] = useState(false);
+  const [confirmandoSaida, setConfirmandoSaida] = useState(false);
+  const [senhaSaida, setSenhaSaida] = useState("");
+  const [erroSaida, setErroSaida] = useState("");
+  const [verificandoSenha, setVerificandoSenha] = useState(false);
   const [mesAtual, setMesAtual] = useState("");
   const [atributos, setAtributos] = useState<Atributo[]>(atributosBase);
   const [carregado, setCarregado] = useState(false);
@@ -1294,7 +1300,7 @@ export default function PaginaPrecificacaoBeleza() {
     | "pdv"
     | "dashboard"
     | "configuracoes"
-  >("produtos");
+  >("dashboard");
 
   const [produto, setProduto] = useState<Produto>(() =>
     criarProdutoVazio("variacao-inicial"),
@@ -2597,6 +2603,69 @@ export default function PaginaPrecificacaoBeleza() {
     );
   }
 
+  useEffect(() => {
+    if (localStorage.getItem("beleza-modo-caixa-v1") === "1") {
+      setModoCaixa(true);
+      setAba("pdv");
+    }
+  }, []);
+
+  async function pedirTelaCheia() {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // navegador sem suporte a tela cheia
+    }
+  }
+
+  function entrarModoCaixa() {
+    localStorage.setItem("beleza-modo-caixa-v1", "1");
+    setModoCaixa(true);
+    setAba("pdv");
+    pedirTelaCheia();
+  }
+
+  function abrirSaidaModoCaixa() {
+    setSenhaSaida("");
+    setErroSaida("");
+    setConfirmandoSaida(true);
+  }
+
+  async function confirmarSaidaModoCaixa(
+    evento: React.FormEvent<HTMLFormElement>,
+  ) {
+    evento.preventDefault();
+
+    if (verificandoSenha) return;
+
+    setVerificandoSenha(true);
+
+    const correta = await confirmarSenhaSessao(senhaSaida);
+
+    setVerificandoSenha(false);
+
+    if (!correta) {
+      setErroSaida("Senha incorreta.");
+      setSenhaSaida("");
+      return;
+    }
+
+    localStorage.removeItem("beleza-modo-caixa-v1");
+    setModoCaixa(false);
+    setConfirmandoSaida(false);
+    setSenhaSaida("");
+
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // ignora
+      }
+    }
+  }
+
   function selecionarProdutoPdv(item: Produto) {
     const variacaoInicial =
       item.variacoes.find((variacao) => variacao.estoque > 0) ??
@@ -2856,10 +2925,53 @@ export default function PaginaPrecificacaoBeleza() {
   }
 
   return (
-    <main style={estiloTema} className="min-h-screen bg-slate-100 p-4 md:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <main
+      style={estiloTema}
+      className={`bg-slate-100 ${
+        modoCaixa
+          ? "fixed inset-0 z-30 overflow-y-auto p-4"
+          : "min-h-screen p-4 md:p-8"
+      }`}
+    >
+      <div
+        className={`mx-auto space-y-6 ${modoCaixa ? "max-w-none" : "max-w-6xl"}`}
+      >
+        {modoCaixa ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3 shadow-sm">
+            <div className="flex min-w-0 items-center gap-3">
+              <Miniatura
+                src={config.empresa.logo}
+                nome={config.empresa.nome || "L"}
+                className="h-10 w-10 rounded-xl"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-bold text-slate-900">
+                  {config.empresa.nome || "Frente de caixa"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Modo caixa • somente PDV
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={pedirTelaCheia}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                Tela cheia do navegador
+              </button>
+              <button
+                onClick={abrirSaidaModoCaixa}
+                className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+              >
+                Sair do modo caixa
+              </button>
+            </div>
+          </div>
+        ) : null}
         <header
-          className={`rounded-3xl p-6 text-white shadow-lg ${
+          className={`${modoCaixa ? "hidden" : ""} rounded-3xl p-6 text-white shadow-lg ${
             config.aparencia.cabecalhoGradiente
               ? "bg-gradient-to-r from-fuchsia-600 to-purple-600"
               : "bg-purple-600"
@@ -2890,13 +3002,13 @@ export default function PaginaPrecificacaoBeleza() {
           </p>
         ) : null}
 
-        <nav className="flex flex-wrap gap-2">
+        <nav className={`flex flex-wrap gap-2 ${modoCaixa ? "hidden" : ""}`}>
           {[
+            { valor: "dashboard", label: "Dashboard" },
+            { valor: "pdv", label: "PDV" },
             { valor: "produtos", label: "Produtos e precificação" },
             { valor: "categorias", label: "Categorias e atributos" },
             { valor: "fornecedores", label: "Fornecedores" },
-            { valor: "pdv", label: "PDV" },
-            { valor: "dashboard", label: "Dashboard" },
             { valor: "configuracoes", label: "Configurações" },
           ].map((item) => (
             <button
@@ -5111,9 +5223,19 @@ export default function PaginaPrecificacaoBeleza() {
           <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
             <div className="space-y-6">
               <div className="rounded-3xl bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-bold text-slate-900">
-                  Escolher produto
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Escolher produto
+                  </h2>
+                  {!modoCaixa ? (
+                    <button
+                      onClick={entrarModoCaixa}
+                      className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+                    >
+                      Modo caixa (tela cheia)
+                    </button>
+                  ) : null}
+                </div>
 
                 <input
                   value={busca}
@@ -5956,6 +6078,55 @@ export default function PaginaPrecificacaoBeleza() {
               Ctrl+V.
             </p>
           </div>
+        </div>
+      ) : null}
+      {confirmandoSaida ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <form
+            onSubmit={confirmarSaidaModoCaixa}
+            className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl"
+          >
+            <h2 className="text-lg font-bold text-slate-900">
+              Sair do modo caixa
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Digite a senha do usuário logado para liberar as demais áreas do
+              sistema.
+            </p>
+
+            <input
+              type="password"
+              autoFocus
+              autoComplete="current-password"
+              value={senhaSaida}
+              onChange={(evento) => setSenhaSaida(evento.target.value)}
+              placeholder="Senha"
+              className={`${classeInput} mt-4 w-full`}
+            />
+
+            {erroSaida ? (
+              <p className="mt-3 rounded-xl bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700">
+                {erroSaida}
+              </p>
+            ) : null}
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="submit"
+                disabled={verificandoSenha || !senhaSaida}
+                className="flex-1 rounded-xl bg-purple-600 px-4 py-3 font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {verificandoSenha ? "Verificando..." : "Confirmar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmandoSaida(false)}
+                className="rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
         </div>
       ) : null}
     </main>

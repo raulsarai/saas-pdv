@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { TelaLogin } from "./GuardaLogin";
 import { encerrarSessao, temaDeConfig } from "../lib/autenticacao";
-import { ConfigLogin, configLoginPadrao, carregarConfigLogin, salvarConfigLogin } from "../lib/configLogin";
+import {
+  carregarConfigLogin,
+  configLoginPadrao,
+  salvarConfigLogin,
+} from "../lib/configLogin";
+import type { ConfigLogin } from "../lib/configLogin";
 
 type ConfigTema = Parameters<typeof temaDeConfig>[0];
 
@@ -597,16 +602,60 @@ export default function ConfiguracaoLogin({ config }: { config: ConfigTema }) {
           />
 
           {login.mostrarSlogan ? (
-            <Linha
-              rotulo="Slogan exibido no login"
-              dica="Deixe vazio para usar o slogan da empresa."
-            >
-              <Texto
-                valor={login.sloganPersonalizado}
-                placeholder={tema.slogan}
-                aoAlterar={(valor) => definir("sloganPersonalizado", valor)}
-              />
-            </Linha>
+            <>
+              <Linha
+                rotulo="Slogan exibido no login"
+                dica="Deixe vazio para usar o slogan da empresa."
+              >
+                <Texto
+                  valor={login.sloganPersonalizado}
+                  placeholder={tema.slogan}
+                  aoAlterar={(valor) => definir("sloganPersonalizado", valor)}
+                />
+              </Linha>
+
+              <Linha
+                rotulo="Posição do slogan"
+                dica="Topo e rodapé ficam no painel (ou acima e abaixo do cartão no modelo centralizado)."
+              >
+                <Opcoes
+                  valor={login.posicaoSlogan}
+                  opcoes={[
+                    ["acima-nome", "Acima do nome"],
+                    ["abaixo-nome", "Abaixo do nome"],
+                    ["topo-painel", "Topo do painel"],
+                    ["rodape-painel", "Rodapé do painel"],
+                  ]}
+                  aoAlterar={(valor) => definir("posicaoSlogan", valor)}
+                />
+              </Linha>
+
+              <Linha rotulo="Alinhamento do slogan">
+                <Opcoes
+                  valor={login.alinhamentoSlogan}
+                  opcoes={[
+                    ["herdar", "Igual à marca"],
+                    ["esquerda", "Esquerda"],
+                    ["centro", "Centro"],
+                    ["direita", "Direita"],
+                  ]}
+                  aoAlterar={(valor) => definir("alinhamentoSlogan", valor)}
+                />
+              </Linha>
+
+              <Linha rotulo="Tamanho do slogan">
+                <Opcoes
+                  valor={login.tamanhoSlogan}
+                  opcoes={[
+                    ["pequeno", "Pequeno"],
+                    ["medio", "Médio"],
+                    ["grande", "Grande"],
+                    ["gigante", "Gigante"],
+                  ]}
+                  aoAlterar={(valor) => definir("tamanhoSlogan", valor)}
+                />
+              </Linha>
+            </>
           ) : null}
 
           <Interruptor
@@ -687,7 +736,71 @@ export default function ConfiguracaoLogin({ config }: { config: ConfigTema }) {
                 />
               </Linha>
 
-              <Linha rotulo="Camada de cor sobre a imagem">
+              <Linha
+                rotulo="Modo de ajuste da imagem"
+                dica="Preencher cobre todo o painel (pode cortar). Imagem inteira mostra a imagem completa. Repetir lado a lado forma um mosaico."
+              >
+                <Opcoes
+                  valor={login.ajusteImagemFundo}
+                  opcoes={[
+                    ["preencher", "Preencher o painel"],
+                    ["ajustar", "Imagem inteira"],
+                    ["repetir", "Repetir lado a lado"],
+                  ]}
+                  aoAlterar={(valor) => definir("ajusteImagemFundo", valor)}
+                />
+              </Linha>
+
+              <Linha
+                rotulo="Tamanho da imagem (escala)"
+                dica={
+                  login.ajusteImagemFundo === "repetir"
+                    ? "No mosaico, define a largura de cada imagem em relação ao painel."
+                    : "100% é o tamanho do modo escolhido. Abaixo disso a imagem diminui; acima, aumenta."
+                }
+              >
+                <Intervalo
+                  valor={login.escalaImagemFundo}
+                  minimo={10}
+                  maximo={300}
+                  passo={5}
+                  sufixo="%"
+                  aoAlterar={(valor) => definir("escalaImagemFundo", valor)}
+                />
+              </Linha>
+
+              <Linha rotulo="Posição horizontal da imagem">
+                <Intervalo
+                  valor={login.posicaoImagemX}
+                  minimo={0}
+                  maximo={100}
+                  sufixo="%"
+                  aoAlterar={(valor) => definir("posicaoImagemX", valor)}
+                />
+              </Linha>
+
+              <Linha rotulo="Posição vertical da imagem">
+                <Intervalo
+                  valor={login.posicaoImagemY}
+                  minimo={0}
+                  maximo={100}
+                  sufixo="%"
+                  aoAlterar={(valor) => definir("posicaoImagemY", valor)}
+                />
+              </Linha>
+
+              <Linha
+                rotulo="Cor atrás da imagem e da camada"
+                dica="Aparece nas áreas sem imagem (quando você diminui a escala) e tinge a imagem conforme a camada abaixo."
+              >
+                <CampoCor
+                  valor={login.corPainel}
+                  padrao="#9333ea"
+                  aoAlterar={(valor) => definir("corPainel", valor)}
+                />
+              </Linha>
+
+              <Linha rotulo="Intensidade da camada de cor sobre a imagem">
                 <Intervalo
                   valor={login.sobreposicaoImagem}
                   minimo={0}
@@ -696,6 +809,22 @@ export default function ConfiguracaoLogin({ config }: { config: ConfigTema }) {
                   aoAlterar={(valor) => definir("sobreposicaoImagem", valor)}
                 />
               </Linha>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLogin((atual) => ({
+                    ...atual,
+                    ajusteImagemFundo: "preencher",
+                    escalaImagemFundo: 100,
+                    posicaoImagemX: 50,
+                    posicaoImagemY: 50,
+                  }));
+                }}
+                className="justify-self-start rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                Restaurar ajuste da imagem
+              </button>
             </>
           ) : null}
 

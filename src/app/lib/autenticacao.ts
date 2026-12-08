@@ -164,3 +164,15 @@ export function carregarTemaLogin(): TemaLogin {
     return temaDeConfig(null);
   }
 }
+
+export async function confirmarSenhaSessao(senha: string): Promise<boolean> {
+  await new Promise((resolver) => setTimeout(resolver, 300));
+
+  const sessao = carregarSessao();
+
+  if (!sessao) return false;
+
+  const usuario = usuariosTeste.find((item) => item.email === sessao.email);
+
+  return usuario?.senha === senha;
+}

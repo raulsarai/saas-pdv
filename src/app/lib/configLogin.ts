@@ -19,6 +19,9 @@ export type ConfigLogin = {
   tamanhoNome: "pequeno" | "medio" | "grande" | "gigante";
   mostrarSlogan: boolean;
   sloganPersonalizado: string;
+  posicaoSlogan: "acima-nome" | "abaixo-nome" | "topo-painel" | "rodape-painel";
+  alinhamentoSlogan: "herdar" | "esquerda" | "centro" | "direita";
+  tamanhoSlogan: "pequeno" | "medio" | "grande" | "gigante";
   mostrarDestaques: boolean;
   destaques: string;
   mostrarContatos: boolean;
@@ -27,6 +30,10 @@ export type ConfigLogin = {
   corPainel: string;
   anguloDegrade: number;
   imagemFundo: string;
+  ajusteImagemFundo: "preencher" | "ajustar" | "repetir";
+  escalaImagemFundo: number;
+  posicaoImagemX: number;
+  posicaoImagemY: number;
   sobreposicaoImagem: number;
   corTextoPainel: string;
   corFundoPagina: string;
@@ -79,6 +86,9 @@ export const configLoginPadrao: ConfigLogin = {
   tamanhoNome: "grande",
   mostrarSlogan: true,
   sloganPersonalizado: "",
+  posicaoSlogan: "abaixo-nome",
+  alinhamentoSlogan: "herdar",
+  tamanhoSlogan: "medio",
   mostrarDestaques: false,
   destaques: "Controle de estoque em tempo real\nPrecificação com margem e lucro\nPDV rápido com cupom no WhatsApp",
   mostrarContatos: false,
@@ -87,7 +97,11 @@ export const configLoginPadrao: ConfigLogin = {
   corPainel: "#9333ea",
   anguloDegrade: 135,
   imagemFundo: "",
-  sobreposicaoImagem: 60,
+  ajusteImagemFundo: "preencher",
+  escalaImagemFundo: 100,
+  posicaoImagemX: 50,
+  posicaoImagemY: 50,
+  sobreposicaoImagem: 20,
   corTextoPainel: "#ffffff",
   corFundoPagina: "",
 

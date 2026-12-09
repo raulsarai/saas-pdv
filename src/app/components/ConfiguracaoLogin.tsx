@@ -3,13 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { TelaLogin } from "./GuardaLogin";
-import { encerrarSessao, temaDeConfig } from "../lib/autenticacao";
-import {
-  carregarConfigLogin,
-  configLoginPadrao,
-  salvarConfigLogin,
-} from "../lib/configLogin";
-import type { ConfigLogin } from "../lib/configLogin";
+import { temaDeConfig, encerrarSessao } from "../lib/autenticacao";
+import { ConfigLogin, configLoginPadrao, carregarConfigLogin, salvarConfigLogin } from "../lib/configLogin";
 
 type ConfigTema = Parameters<typeof temaDeConfig>[0];
 
@@ -306,7 +301,16 @@ function CampoImagem({
   );
 }
 
-export default function ConfiguracaoLogin({ config }: { config: ConfigTema }) {
+export default function ConfiguracaoLogin({
+  config,
+  aoSalvar,
+}: {
+  config: ConfigTema;
+  aoSalvar?: () => void;
+}) {
+  const aoSalvarRef = useRef(aoSalvar);
+  const primeiraGravacao = useRef(true);
+
   const [login, setLogin] = useState<ConfigLogin>(configLoginPadrao);
   const [pronto, setPronto] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -327,10 +331,20 @@ export default function ConfiguracaoLogin({ config }: { config: ConfigTema }) {
   }, []);
 
   useEffect(() => {
+    aoSalvarRef.current = aoSalvar;
+  });
+
+  useEffect(() => {
     if (!pronto) return;
+
+    if (primeiraGravacao.current) {
+      primeiraGravacao.current = false;
+      return;
+    }
 
     try {
       salvarConfigLogin(login);
+      aoSalvarRef.current?.();
     } catch {
       setAviso(
         "Não foi possível salvar: o armazenamento do navegador está cheio. Use imagens menores."

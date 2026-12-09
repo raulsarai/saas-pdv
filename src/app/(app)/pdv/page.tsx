@@ -1,92 +1,287 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import {
-  Modalidade,
-  FormaPagamento,
-  Produto,
-  Cupom,
-  formasPagamento,
   brl,
   classeInput,
   estoqueTotal,
+  formasPagamento,
   precoProduto,
   rotuloVariacao,
 } from "../../lib/dominio";
-import { Campo, Miniatura } from "../../components/ui";
+import type { FormaPagamento, Modalidade, Produto } from "../../lib/dominio";
+import { BotaoExcluir, Campo, Miniatura } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
 
 export default function PaginaPdv() {
   const {
-    produtos,
-    cupons,
-    categorias,
-    config,
-    modoCaixa,
-    produto,
     busca,
     setBusca,
     filtroCategoria,
     setFiltroCategoria,
     filtroSub,
     setFiltroSub,
+    categorias,
+    categoriaFiltro,
+    produtos,
+    produtosFiltrados,
     itemPdv,
     setItemPdv,
     carrinho,
+    setCarrinho,
+    removerDoCarrinho,
+    erroPdv,
+    setErroPdv,
     cliente,
     setCliente,
     formaPagamento,
     setFormaPagamento,
     desconto,
     setDesconto,
-    erroPdv,
-    todosAtributos,
-    modalidadesAtivas,
-    nomeCategoria,
-    nomeSubcategoria,
-    imagemDoProduto,
     subtotalCarrinho,
     descontoAplicado,
     totalCarrinho,
-    produtosFiltrados,
-    categoriaFiltro,
-    produtoPdv,
-    entrarModoCaixa,
-    selecionarProdutoPdv,
-    adicionarAoCarrinho,
-    removerDoCarrinho,
     finalizarVenda,
+    config,
+    modalidadesAtivas,
+    imagemDoProduto,
+    nomeCategoria,
+    todosAtributos,
+    modoCaixa,
+    entrarModoCaixa,
+    cupons,
+    abrirCupom,
     excluirCupom,
-    abrirCupom
   } = useDados();
 
+  const [produtoVariacao, setProdutoVariacao] = useState<Produto | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const campoCodigo = useRef<HTMLInputElement>(null);
+
+  const modalidade = itemPdv.modalidade;
+  const produtoModal = produtoVariacao;
+  const totalUnidades = carrinho.reduce((soma, item) => soma + item.quantidade, 0);
+
+  useEffect(() => {
+    function aoTeclar(evento: KeyboardEvent) {
+      if (evento.key === "F2") {
+        evento.preventDefault();
+        campoCodigo.current?.focus();
+      }
+
+      if (evento.key === "Escape") setProdutoVariacao(null);
+    }
+
+    window.addEventListener("keydown", aoTeclar);
+
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, []);
+
+  function quantidadeNoCarrinho(varianteId: string, ignorarIndice = -1) {
+    return carrinho.reduce(
+      (soma, item, indice) =>
+        item.varianteId === varianteId && indice !== ignorarIndice
+          ? soma + item.quantidade
+          : soma,
+      0,
+    );
+  }
+
+  function trocarModalidade(nova: Modalidade) {
+    setItemPdv((atual) => ({ ...atual, modalidade: nova }));
+  }
+
+  function adicionarRapido(produtoItem: Produto, varianteId: string) {
+    const variacao = produtoItem.variacoes.find((item) => item.id === varianteId);
+
+    if (!variacao) return;
+
+    if (quantidadeNoCarrinho(varianteId) + 1 > variacao.estoque) {
+      setErroPdv(`Estoque insuficiente. Disponível: ${variacao.estoque} un.`);
+      return;
+    }
+
+    setErroPdv("");
+
+    const preco = precoProduto(produtoItem, modalidade);
+
+    setCarrinho((atual) => {
+      const posicao = atual.findIndex(
+        (item) =>
+          item.varianteId === varianteId &&
+          item.modalidade === modalidade &&
+          item.precoPraticado === preco,
+      );
+
+      if (posicao >= 0) {
+        return atual.map((item, indice) =>
+          indice === posicao ? { ...item, quantidade: item.quantidade + 1 } : item,
+        );
+      }
+
+      return [
+        ...atual,
+        {
+          produtoId: produtoItem.id,
+          varianteId,
+          modalidade,
+          quantidade: 1,
+          precoPraticado: preco,
+        },
+      ];
+    });
+  }
+
+  function aoClicarProduto(produtoItem: Produto) {
+    const disponiveis = produtoItem.variacoes.filter((item) => item.estoque > 0);
+
+    if (disponiveis.length === 0) {
+      setErroPdv("Produto sem estoque.");
+      return;
+    }
+
+    if (disponiveis.length === 1) {
+      adicionarRapido(produtoItem, disponiveis[0].id);
+      return;
+    }
+
+    setErroPdv("");
+    setProdutoVariacao(produtoItem);
+  }
+
+  function lerCodigo(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+
+    const termo = codigo.trim().toLowerCase();
+
+    if (!termo) return;
+
+    for (const produtoItem of produtos) {
+      const variacao = produtoItem.variacoes.find(
+        (item) => item.sku.trim().toLowerCase() === termo,
+      );
+
+      if (variacao) {
+        adicionarRapido(produtoItem, variacao.id);
+        setCodigo("");
+        return;
+      }
+    }
+
+    setErroPdv(`SKU "${codigo.trim()}" não encontrado.`);
+    setCodigo("");
+  }
+
+  function ajustarQuantidade(indice: number, nova: number) {
+    const item = carrinho[indice];
+
+    if (!item) return;
+
+    if (nova <= 0) {
+      removerDoCarrinho(indice);
+      return;
+    }
+
+    const produtoItem = produtos.find((p) => p.id === item.produtoId);
+    const variacao = produtoItem?.variacoes.find((v) => v.id === item.varianteId);
+
+    if (
+      variacao &&
+      quantidadeNoCarrinho(item.varianteId, indice) + nova > variacao.estoque
+    ) {
+      setErroPdv(`Estoque insuficiente. Disponível: ${variacao.estoque} un.`);
+      return;
+    }
+
+    setErroPdv("");
+    setCarrinho((atual) =>
+      atual.map((linha, posicao) =>
+        posicao === indice ? { ...linha, quantidade: nova } : linha,
+      ),
+    );
+  }
+
+  function alterarPreco(indice: number, valor: number) {
+    setCarrinho((atual) =>
+      atual.map((linha, posicao) =>
+        posicao === indice ? { ...linha, precoPraticado: valor } : linha,
+      ),
+    );
+  }
+
+  function limparCarrinho() {
+    if (carrinho.length === 0) return;
+
+    if (window.confirm("Remover todos os itens do carrinho?")) {
+      setCarrinho([]);
+      setErroPdv("");
+    }
+  }
+
   return (
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-        <div className="space-y-6">
-          <div className="rounded-3xl bg-white p-6 shadow-sm">
+    <>
+      <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="min-w-0 space-y-4">
+          <div className="rounded-3xl bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-slate-900">
-                Escolher produto
-              </h2>
-              {!modoCaixa ? (
-                <button
-                  onClick={entrarModoCaixa}
-                  className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
-                >
-                  Modo caixa (tela cheia)
-                </button>
-              ) : null}
+              <h2 className="text-lg font-bold text-slate-900">Produtos</h2>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {modalidadesAtivas.length > 1 ? (
+                  <div className="flex rounded-full bg-slate-100 p-1">
+                    {modalidadesAtivas.map((item) => (
+                      <button
+                        key={item.valor}
+                        type="button"
+                        onClick={() => trocarModalidade(item.valor)}
+                        className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                          modalidade === item.valor
+                            ? "bg-purple-600 text-white"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {!modoCaixa ? (
+                  <button
+                    type="button"
+                    onClick={entrarModoCaixa}
+                    className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                  >
+                    Modo caixa (tela cheia)
+                  </button>
+                ) : null}
+              </div>
             </div>
 
-            <input
-              value={busca}
-              onChange={(evento) => setBusca(evento.target.value)}
-              className={`${classeInput} mt-4 w-full`}
-              placeholder="Buscar por nome, SKU, cor, tamanho ou sabor"
-            />
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <form onSubmit={lerCodigo}>
+                <input
+                  ref={campoCodigo}
+                  autoFocus
+                  value={codigo}
+                  onChange={(evento) => setCodigo(evento.target.value)}
+                  className={`${classeInput} w-full`}
+                  placeholder="Bipar ou digitar SKU + Enter (F2)"
+                />
+              </form>
+
+              <input
+                value={busca}
+                onChange={(evento) => setBusca(evento.target.value)}
+                className={`${classeInput} w-full`}
+                placeholder="Buscar por nome, cor, tamanho ou sabor"
+              />
+            </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setFiltroCategoria("");
                   setFiltroSub("");
@@ -103,6 +298,7 @@ export default function PaginaPdv() {
               {categorias.map((categoria) => (
                 <button
                   key={categoria.id}
+                  type="button"
                   onClick={() => {
                     setFiltroCategoria(categoria.id);
                     setFiltroSub("");
@@ -128,9 +324,8 @@ export default function PaginaPdv() {
                 {categoriaFiltro.subcategorias.map((sub) => (
                   <button
                     key={sub.id}
-                    onClick={() =>
-                      setFiltroSub(filtroSub === sub.id ? "" : sub.id)
-                    }
+                    type="button"
+                    onClick={() => setFiltroSub(filtroSub === sub.id ? "" : sub.id)}
                     className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-medium transition ${
                       filtroSub === sub.id
                         ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-800"
@@ -147,439 +342,400 @@ export default function PaginaPdv() {
                 ))}
               </div>
             ) : null}
+          </div>
 
-            {produtosFiltrados.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">
-                Nenhum produto encontrado.
+          {produtosFiltrados.length === 0 ? (
+            <div className="rounded-3xl bg-white p-6 text-sm text-slate-500 shadow-sm">
+              {produtos.length === 0
+                ? "Nenhum produto cadastrado ainda. Cadastre em Produtos e precificação."
+                : "Nenhum produto encontrado."}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
+              {produtosFiltrados.map((item) => {
+                const estoque = estoqueTotal(item);
+                const semEstoque = estoque <= 0;
+                const rotulos = item.variacoes.map((variacao) =>
+                  rotuloVariacao(item, variacao, todosAtributos),
+                );
+                const temVariacoes = rotulos.some((rotulo) => rotulo !== "Único");
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={semEstoque}
+                    onClick={() => aoClicarProduto(item)}
+                    className={`flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition ${
+                      semEstoque
+                        ? "cursor-not-allowed opacity-50"
+                        : "hover:border-purple-300 hover:shadow-md"
+                    }`}
+                  >
+                    <Miniatura
+                      src={imagemDoProduto(item)}
+                      nome={item.nome}
+                      className="h-28 w-full rounded-none text-3xl"
+                    />
+                    <div className="min-w-0 p-3">
+                      <p className="truncate text-sm font-semibold text-slate-800">
+                        {item.nome}
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
+                        {item.categoriaId
+                          ? nomeCategoria(item.categoriaId)
+                          : "Sem categoria"}
+                      </p>
+                      <p className="mt-1 text-base font-bold text-purple-700">
+                        {brl.format(precoProduto(item, modalidade))}
+                      </p>
+                      <p
+                        className={`text-xs ${
+                          semEstoque ? "text-rose-600" : "text-slate-500"
+                        }`}
+                      >
+                        {semEstoque
+                          ? "Sem estoque"
+                          : `${estoque} em estoque${
+                              temVariacoes ? ` • ${item.variacoes.length} variações` : ""
+                            }`}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <aside className="flex min-w-0 flex-col rounded-3xl bg-white p-5 shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              Carrinho
+              {totalUnidades > 0 ? (
+                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800">
+                  {totalUnidades}
+                </span>
+              ) : null}
+            </h2>
+
+            {carrinho.length > 0 ? (
+              <button
+                type="button"
+                onClick={limparCarrinho}
+                className="text-xs font-semibold text-slate-500 hover:text-rose-600"
+              >
+                Limpar
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-3 min-h-[120px] flex-1 space-y-3 overflow-y-auto pr-1">
+            {carrinho.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                Clique em um produto ou bipe um SKU para adicionar.
               </p>
             ) : (
-              <div className="mt-4 grid max-h-96 gap-3 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
-                {produtosFiltrados.map((item) => {
-                  const selecionado = item.id === itemPdv.produtoId;
-                  const semEstoque = estoqueTotal(item) <= 0;
+              carrinho.map((item, indice) => {
+                const produtoItem = produtos.find((p) => p.id === item.produtoId);
+                const variacaoItem = produtoItem?.variacoes.find(
+                  (v) => v.id === item.varianteId,
+                );
 
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => selecionarProdutoPdv(item)}
-                      className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                        selecionado
-                          ? "border-purple-500 bg-purple-50 ring-2 ring-purple-200"
-                          : "border-slate-200 hover:bg-slate-50"
-                      } ${semEstoque ? "opacity-60" : ""}`}
-                    >
+                return (
+                  <div
+                    key={`${item.varianteId}-${indice}`}
+                    className="rounded-2xl border border-slate-200 p-3"
+                  >
+                    <div className="flex items-start gap-3">
                       <Miniatura
-                        src={imagemDoProduto(item)}
-                        nome={item.nome}
-                        className="h-14 w-14"
+                        src={produtoItem ? imagemDoProduto(produtoItem) : ""}
+                        nome={produtoItem?.nome ?? "?"}
+                        className="h-11 w-11"
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-slate-800">
-                          {item.nome}
+                          {produtoItem?.nome ?? "Produto removido"}
                         </p>
                         <p className="truncate text-xs text-slate-500">
-                          {item.categoriaId
-                            ? nomeCategoria(item.categoriaId)
-                            : "Sem categoria"}
-                        </p>
-                        {item.variacoes.some(
-                          (variacao) =>
-                            rotuloVariacao(
-                              item,
-                              variacao,
-                              todosAtributos,
-                            ) !== "Único",
-                        ) ? (
-                          <p className="truncate text-[11px] text-slate-400">
-                            {item.variacoes
-                              .map((variacao) =>
-                                rotuloVariacao(
-                                  item,
-                                  variacao,
-                                  todosAtributos,
-                                ),
-                              )
-                              .join(" · ")}
-                          </p>
-                        ) : null}
-                        <p className="text-xs font-semibold text-purple-700">
-                          {brl.format(
-                            precoProduto(item, itemPdv.modalidade),
-                          )}
-                        </p>
-                        <p
-                          className={`text-xs ${
-                            semEstoque ? "text-rose-600" : "text-slate-500"
-                          }`}
-                        >
-                          {semEstoque
-                            ? "Sem estoque"
-                            : `${estoqueTotal(item)} em estoque`}
+                          {produtoItem && variacaoItem
+                            ? rotuloVariacao(produtoItem, variacaoItem, todosAtributos)
+                            : "—"}
+                          {variacaoItem?.sku ? ` • ${variacaoItem.sku}` : ""}
+                          <span className="capitalize"> • {item.modalidade}</span>
                         </p>
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
+                      <BotaoExcluir
+                        rotulo="Remover item"
+                        aoClicar={() => removerDoCarrinho(indice)}
+                      />
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => ajustarQuantidade(indice, item.quantidade - 1)}
+                          className="h-8 w-8 text-lg font-semibold text-slate-600 hover:bg-slate-100"
+                          aria-label="Diminuir quantidade"
+                        >
+                          −
+                        </button>
+                        <span className="w-8 text-center text-sm font-semibold text-slate-800">
+                          {item.quantidade}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => ajustarQuantidade(indice, item.quantidade + 1)}
+                          className="h-8 w-8 text-lg font-semibold text-slate-600 hover:bg-slate-100"
+                          aria-label="Aumentar quantidade"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <div className="w-24">
+                        <CampoNumero
+                          valor={item.precoPraticado}
+                          aoAlterar={(valor) => alterarPreco(indice, valor)}
+                          className={classeInput}
+                        />
+                      </div>
+
+                      <span className="w-20 text-right text-sm font-bold text-slate-900">
+                        {brl.format(item.quantidade * item.precoPraticado)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
 
-          <div className="rounded-3xl bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">
-              Adicionar item
-            </h2>
-
-            {produtoPdv ? (
-              <div className="mt-4 flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                <Miniatura
-                  src={imagemDoProduto(produtoPdv)}
-                  nome={produtoPdv.nome}
-                  className="h-16 w-16"
+          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <Campo rotulo="Cliente (opcional)">
+                <input
+                  value={cliente}
+                  onChange={(evento) => setCliente(evento.target.value)}
+                  className={classeInput}
+                  placeholder="Ex.: Maria Silva"
                 />
-                <div>
-                  <p className="font-semibold text-slate-800">
-                    {produtoPdv.nome}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {produtoPdv.categoriaId
-                      ? produtoPdv.subcategoriaId
-                        ? nomeSubcategoria(
-                            produtoPdv.categoriaId,
-                            produtoPdv.subcategoriaId,
-                          )
-                        : nomeCategoria(produtoPdv.categoriaId)
-                      : "Sem categoria"}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-slate-500">
-                Selecione um produto acima para continuar.
-              </p>
-            )}
+              </Campo>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Campo rotulo="Variação" className="sm:col-span-2">
+              <Campo rotulo="Pagamento">
                 <select
-                  value={itemPdv.varianteId}
-                  disabled={!produtoPdv}
+                  value={formaPagamento}
                   onChange={(evento) =>
-                    setItemPdv({
-                      ...itemPdv,
-                      varianteId: evento.target.value,
-                    })
+                    setFormaPagamento(evento.target.value as FormaPagamento)
                   }
                   className={classeInput}
                 >
-                  {!produtoPdv ? <option value="">—</option> : null}
-                  {(produtoPdv?.variacoes ?? []).map((variacao) => (
-                    <option
-                      key={variacao.id}
-                      value={variacao.id}
-                      disabled={variacao.estoque <= 0}
-                    >
-                      {rotuloVariacao(
-                        produtoPdv!,
-                        variacao,
-                        todosAtributos,
-                      )}
-                      {variacao.sku ? ` • ${variacao.sku}` : ""} — estoque{" "}
-                      {variacao.estoque}
-                    </option>
-                  ))}
+                  {formasPagamento
+                    .filter((item) => config.comercial.formasAtivas[item] !== false)
+                    .map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
                 </select>
-              </Campo>
-
-              <Campo rotulo="Modalidade">
-                <select
-                  value={itemPdv.modalidade}
-                  onChange={(evento) => {
-                    const modalidade = evento.target.value as Modalidade;
-
-                    setItemPdv({
-                      ...itemPdv,
-                      modalidade,
-                      precoPraticado: produtoPdv
-                        ? precoProduto(produtoPdv, modalidade)
-                        : 0,
-                    });
-                  }}
-                  className={classeInput}
-                >
-                  {modalidadesAtivas.map((item) => (
-                    <option key={item.valor} value={item.valor}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-
-              <Campo rotulo="Quantidade">
-                <CampoNumero
-                  valor={itemPdv.quantidade}
-                  aoAlterar={(valor) =>
-                    setItemPdv({ ...itemPdv, quantidade: valor })
-                  }
-                  decimais={0}
-                  minimo={1}
-                  className={classeInput}
-                />
-              </Campo>
-
-              <Campo
-                rotulo="Preço praticado por unidade (R$)"
-                className="sm:col-span-2"
-              >
-                <CampoNumero
-                  valor={itemPdv.precoPraticado}
-                  aoAlterar={(valor) =>
-                    setItemPdv({ ...itemPdv, precoPraticado: valor })
-                  }
-                  className={classeInput}
-                />
               </Campo>
             </div>
 
+            <Campo
+              rotulo={
+                config.comercial.descontoMaximo < 100
+                  ? `Desconto (R$) - máx. ${config.comercial.descontoMaximo}%`
+                  : "Desconto (R$)"
+              }
+            >
+              <CampoNumero
+                valor={desconto}
+                aoAlterar={setDesconto}
+                className={classeInput}
+              />
+            </Campo>
+
+            <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{brl.format(subtotalCarrinho)}</span>
+              </div>
+              <div className="mt-1 flex justify-between">
+                <span>Desconto</span>
+                <span>-{brl.format(descontoAplicado)}</span>
+              </div>
+              <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-xl font-bold text-slate-900">
+                <span>Total</span>
+                <span>{brl.format(totalCarrinho)}</span>
+              </div>
+            </div>
+
             {erroPdv ? (
-              <p className="mt-4 rounded-xl bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700">
+              <p
+                role="alert"
+                className="rounded-xl bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700"
+              >
                 {erroPdv}
               </p>
             ) : null}
 
             <button
-              onClick={adicionarAoCarrinho}
-              className="mt-4 rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700"
+              type="button"
+              onClick={finalizarVenda}
+              disabled={carrinho.length === 0}
+              className="w-full rounded-xl bg-emerald-600 px-5 py-3.5 text-base font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Adicionar ao carrinho
+              Finalizar venda e gerar cupom
             </button>
           </div>
-
-          <div className="rounded-3xl bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">Carrinho</h2>
-
-            {carrinho.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">
-                Nenhum item adicionado.
-              </p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-3">Produto</th>
-                      <th className="py-3">Modalidade</th>
-                      <th className="py-3">Qtd.</th>
-                      <th className="py-3">Unitário</th>
-                      <th className="py-3">Total</th>
-                      <th className="py-3"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {carrinho.map((item, indice) => {
-                      const produtoItem = produtos.find(
-                        (p) => p.id === item.produtoId,
-                      );
-                      const variacaoItem = produtoItem?.variacoes.find(
-                        (v) => v.id === item.varianteId,
-                      );
-
-                      return (
-                        <tr
-                          key={`${item.varianteId}-${indice}`}
-                          className="border-b border-slate-100 text-slate-700"
-                        >
-                          <td className="py-3">
-                            <div className="flex items-center gap-3">
-                              <Miniatura
-                                src={
-                                  produtoItem
-                                    ? imagemDoProduto(produtoItem)
-                                    : ""
-                                }
-                                nome={produtoItem?.nome ?? "?"}
-                              />
-                              <div>
-                                <p className="font-medium">
-                                  {produtoItem?.nome ?? "Produto removido"}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                  {produtoItem && variacaoItem
-                                    ? rotuloVariacao(
-                                        produtoItem,
-                                        variacaoItem,
-                                        todosAtributos,
-                                      )
-                                    : "—"}
-                                  {variacaoItem?.sku
-                                    ? ` • SKU ${variacaoItem.sku}`
-                                    : ""}
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 capitalize">
-                            {item.modalidade}
-                          </td>
-                          <td className="py-3">{item.quantidade}</td>
-                          <td className="py-3">
-                            {brl.format(item.precoPraticado)}
-                          </td>
-                          <td className="py-3 font-semibold">
-                            {brl.format(
-                              item.quantidade * item.precoPraticado,
-                            )}
-                          </td>
-                          <td className="py-3">
-                            <button
-                              onClick={() => removerDoCarrinho(indice)}
-                              className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200"
-                            >
-                              Remover
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="h-fit space-y-4 rounded-3xl bg-white p-6 shadow-sm lg:sticky lg:top-6">
-          <h2 className="text-lg font-bold text-slate-900">Fechamento</h2>
-
-          <Campo rotulo="Nome do cliente (opcional)">
-            <input
-              value={cliente}
-              onChange={(evento) => setCliente(evento.target.value)}
-              className={classeInput}
-              placeholder="Ex.: Maria Silva"
-            />
-          </Campo>
-
-          <Campo rotulo="Forma de pagamento">
-            <select
-              value={formaPagamento}
-              onChange={(evento) =>
-                setFormaPagamento(evento.target.value as FormaPagamento)
-              }
-              className={classeInput}
-            >
-              {formasPagamento
-                .filter(
-                  (item) => config.comercial.formasAtivas[item] !== false,
-                )
-                .map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-            </select>
-          </Campo>
-
-          <Campo
-            rotulo={
-              config.comercial.descontoMaximo < 100
-                ? `Desconto (R$) - máx. ${config.comercial.descontoMaximo}%`
-                : "Desconto (R$)"
-            }
-          >
-            <CampoNumero
-              valor={desconto}
-              aoAlterar={setDesconto}
-              className={classeInput}
-            />
-          </Campo>
-
-          <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-              <span>{brl.format(subtotalCarrinho)}</span>
-            </div>
-            <div className="mt-1 flex justify-between">
-              <span>Desconto</span>
-              <span>-{brl.format(descontoAplicado)}</span>
-            </div>
-            <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-lg font-bold text-slate-900">
-              <span>Total</span>
-              <span>{brl.format(totalCarrinho)}</span>
-            </div>
-          </div>
-
-          <button
-            onClick={finalizarVenda}
-            className="w-full rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white transition hover:bg-emerald-700"
-          >
-            Finalizar venda e gerar cupom
-          </button>
-        </div>
-
-        <div className="rounded-3xl bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="text-lg font-bold text-slate-900">
-            Cupons emitidos
-          </h2>
-
-          {cupons.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-500">
-              Nenhum cupom emitido ainda.
-            </p>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-3">Cupom</th>
-                    <th className="py-3">Data</th>
-                    <th className="py-3">Cliente</th>
-                    <th className="py-3">Pagamento</th>
-                    <th className="py-3">Itens</th>
-                    <th className="py-3">Total</th>
-                    <th className="py-3">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cupons.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-slate-100 text-slate-700"
-                    >
-                      <td className="py-3 font-medium">
-                        {String(item.numero).padStart(6, "0")}
-                      </td>
-                      <td className="py-3">
-                        {new Date(item.dataHora).toLocaleString("pt-BR")}
-                      </td>
-                      <td className="py-3">{item.cliente || "—"}</td>
-                      <td className="py-3">{item.formaPagamento}</td>
-                      <td className="py-3">{item.itens.length}</td>
-                      <td className="py-3 font-semibold">
-                        {brl.format(item.total)}
-                      </td>
-                      <td className="py-3">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => abrirCupom(item)}
-                            className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-                          >
-                            Ver cupom
-                          </button>
-                          <button
-                            onClick={() => excluirCupom(item.id)}
-                            className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200"
-                          >
-                            Excluir
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        </aside>
       </section>
+
+      <details className="rounded-3xl bg-white p-6 shadow-sm">
+        <summary className="cursor-pointer text-lg font-bold text-slate-900">
+          Cupons emitidos ({cupons.length})
+        </summary>
+
+        {cupons.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">
+            Nenhum cupom emitido ainda.
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-3">Cupom</th>
+                  <th className="py-3">Data</th>
+                  <th className="py-3">Cliente</th>
+                  <th className="py-3">Pagamento</th>
+                  <th className="py-3">Itens</th>
+                  <th className="py-3">Total</th>
+                  <th className="py-3">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cupons.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="border-b border-slate-100 text-slate-700"
+                  >
+                    <td className="py-3 font-medium">
+                      {String(item.numero).padStart(6, "0")}
+                    </td>
+                    <td className="py-3">
+                      {new Date(item.dataHora).toLocaleString("pt-BR")}
+                    </td>
+                    <td className="py-3">{item.cliente || "—"}</td>
+                    <td className="py-3">{item.formaPagamento}</td>
+                    <td className="py-3">{item.itens.length}</td>
+                    <td className="py-3 font-semibold">
+                      {brl.format(item.total)}
+                    </td>
+                    <td className="py-3">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => abrirCupom(item)}
+                          className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                        >
+                          Ver cupom
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => excluirCupom(item.id)}
+                          className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200"
+                        >
+                          Excluir
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </details>
+
+      {produtoModal ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          onClick={() => setProdutoVariacao(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-5 shadow-xl"
+            onClick={(evento) => evento.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <Miniatura
+                src={imagemDoProduto(produtoModal)}
+                nome={produtoModal.nome}
+                className="h-14 w-14"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold text-slate-900">
+                  {produtoModal.nome}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Escolha a variação •{" "}
+                  {brl.format(precoProduto(produtoModal, modalidade))}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProdutoVariacao(null)}
+                className="h-8 w-8 rounded-lg text-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Fechar"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="mt-4 max-h-[60vh] space-y-2 overflow-y-auto">
+              {produtoModal.variacoes.map((variacao) => {
+                const restante =
+                  variacao.estoque - quantidadeNoCarrinho(variacao.id);
+
+                return (
+                  <button
+                    key={variacao.id}
+                    type="button"
+                    disabled={restante <= 0}
+                    onClick={() => {
+                      adicionarRapido(produtoModal, variacao.id);
+                      setProdutoVariacao(null);
+                      campoCodigo.current?.focus();
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left transition hover:border-purple-300 hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-slate-800">
+                        {rotuloVariacao(produtoModal, variacao, todosAtributos)}
+                      </span>
+                      {variacao.sku ? (
+                        <span className="block text-xs text-slate-500">
+                          SKU {variacao.sku}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        restante <= 0
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {restante <= 0 ? "Esgotado" : `${restante} un.`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

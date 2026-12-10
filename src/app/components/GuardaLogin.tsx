@@ -1,16 +1,18 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import {
   ACESSO_TESTE,
   autenticar,
-  carregarSessao,
+  carregarSessaoAsync,
   carregarTemaLogin,
   encerrarSessao,
   identificarTenant,
   salvarSessao,
 } from "../lib/autenticacao";
+import { createClient } from "../(app)/lib/supabase/client";
 import type { Sessao, TemaLogin } from "../lib/autenticacao";
 import { carregarConfigLogin, linkContato } from "../lib/configLogin";
 import type { ConfigLogin } from "../lib/configLogin";
@@ -75,9 +77,11 @@ export function TelaLogin({
   const [compacto, setCompacto] = useState(false);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [codigo2fa, setCodigo2fa] = useState("");
+  const [pedirCodigo, setPedirCodigo] = useState(false);
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [manterConectado, setManterConectado] = useState(
-    login.manterConectadoPadrao
+    login.manterConectadoPadrao,
   );
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -96,9 +100,12 @@ export function TelaLogin({
     .split("\n")
     .map((linha) => linha.trim())
     .filter(Boolean);
-  const contatos = [tema.telefone, tema.email, tema.instagram, tema.site].filter(
-    Boolean
-  );
+  const contatos = [
+    tema.telefone,
+    tema.email,
+    tema.instagram,
+    tema.site,
+  ].filter(Boolean);
   const linkSuporte = linkContato(login.contatoSuporte);
 
   useEffect(() => {
@@ -144,7 +151,18 @@ export function TelaLogin({
 
     setCarregando(true);
 
-    const resultado = await autenticar(email, senha);
+    const resultado = await autenticar(
+      email,
+      senha,
+      pedirCodigo ? codigo2fa : undefined,
+    );
+
+    if (!resultado.ok && resultado.requer2fa) {
+      setCarregando(false);
+      setPedirCodigo(true);
+      setErro(resultado.erro);
+      return;
+    }
 
     setCarregando(false);
 
@@ -171,9 +189,13 @@ export function TelaLogin({
   function renderSlogan(
     posicao: ConfigLogin["posicaoSlogan"],
     dentroDoCartao: boolean,
-    limitar = false
+    limitar = false,
   ) {
-    if (!login.mostrarSlogan || !sloganFinal || login.posicaoSlogan !== posicao) {
+    if (
+      !login.mostrarSlogan ||
+      !sloganFinal ||
+      login.posicaoSlogan !== posicao
+    ) {
       return null;
     }
 
@@ -196,7 +218,11 @@ export function TelaLogin({
     }[login.tamanhoSlogan];
 
     const espaco =
-      posicao === "acima-nome" ? "mb-2" : posicao === "abaixo-nome" ? "mt-2" : "";
+      posicao === "acima-nome"
+        ? "mb-2"
+        : posicao === "abaixo-nome"
+          ? "mt-2"
+          : "";
 
     return (
       <p
@@ -268,9 +294,7 @@ export function TelaLogin({
               className={`flex items-center justify-center font-bold ${
                 forma || "rounded-2xl"
               } ${
-                dentroDoCartao
-                  ? "bg-slate-100 text-slate-600"
-                  : "bg-white/20"
+                dentroDoCartao ? "bg-slate-100 text-slate-600" : "bg-white/20"
               }`}
             >
               {nomeFinal.trim().charAt(0).toUpperCase() || "L"}
@@ -416,7 +440,7 @@ export function TelaLogin({
               {login.mostrarEsqueciSenha ? (
                 <button
                   type="button"
-                  onClick={() => setAvisoSenha((atual) => !atual)}
+                  onClick={() => window.location.assign("/recuperar-senha")}
                   className="text-sm font-semibold text-purple-700 hover:text-purple-800"
                 >
                   Esqueci a senha
@@ -431,6 +455,20 @@ export function TelaLogin({
             </p>
           ) : null}
 
+          {pedirCodigo ? (
+            <label className="grid gap-1 text-sm font-medium text-slate-700">
+              Código de verificação
+              <input
+                inputMode="numeric"
+                maxLength={6}
+                autoFocus
+                value={codigo2fa}
+                onChange={(evento) => setCodigo2fa(evento.target.value)}
+                placeholder="000000"
+                className={classeCampo}
+              />
+            </label>
+          ) : null}
           {erro ? (
             <p
               role="alert"
@@ -503,7 +541,8 @@ export function TelaLogin({
       ? { backgroundColor: tema.corFundo }
       : {};
 
-  const comImagem = login.fundoPainel === "imagem" && Boolean(login.imagemFundo);
+  const comImagem =
+    login.fundoPainel === "imagem" && Boolean(login.imagemFundo);
   const origemImagem = `${login.posicaoImagemX}% ${login.posicaoImagemY}%`;
 
   const camadasFundo = comImagem ? (
@@ -639,19 +678,56 @@ export function TelaLogin({
 
 export default function GuardaLogin({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<"carregando" | "login" | "autenticado">(
-    "carregando"
+    "carregando",
   );
   const [sessao, setSessao] = useState<Sessao | null>(null);
   const [tema, setTema] = useState<TemaLogin | null>(null);
   const [login, setLogin] = useState<ConfigLogin | null>(null);
+  const caminhoAtual = usePathname();
+  const rotaPublica = ["/recuperar-senha", "/redefinir-senha"].includes(
+    caminhoAtual,
+  );
+  const roteadorLogin = useRouter();
 
   useEffect(() => {
-    const atual = carregarSessao();
+    if (estado !== "login") return;
+    if (caminhoAtual === "/login" || rotaPublica) return;
+
+    const destino =
+      caminhoAtual === "/"
+        ? "/login"
+        : "/login?next=" + encodeURIComponent(caminhoAtual);
+
+    roteadorLogin.replace(destino);
+  }, [estado, caminhoAtual, rotaPublica, roteadorLogin]);
+
+  useEffect(() => {
+    let ativo = true;
 
     setTema(carregarTemaLogin());
     setLogin(carregarConfigLogin());
-    setSessao(atual);
-    setEstado(atual ? "autenticado" : "login");
+
+    carregarSessaoAsync().then((atual) => {
+      if (!ativo) return;
+      setSessao(atual);
+      setEstado(atual ? "autenticado" : "login");
+    });
+
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((evento) => {
+      if (!ativo) return;
+      if (evento === "SIGNED_OUT") {
+        setSessao(null);
+        setEstado("login");
+      }
+    });
+
+    return () => {
+      ativo = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -660,13 +736,15 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
     }
   }, [estado, tema, login]);
 
-  function sair() {
-    encerrarSessao();
+  async function sair() {
+    await encerrarSessao();
     setTema(carregarTemaLogin());
     setLogin(carregarConfigLogin());
     setSessao(null);
     setEstado("login");
   }
+
+  if (rotaPublica) return <>{children}</>;
 
   if (estado === "carregando" || !tema || !login) {
     return <div className="min-h-screen bg-slate-100" />;

@@ -1,10 +1,13 @@
-import { carregarConfigLogin } from "./configLogin";
+import { createClient } from "../(app)/lib/supabase/client";
 
+export type MemberRole = "owner" | "manager" | "cashier";
 
 export type Sessao = {
   email: string;
   nome: string;
   tenantId: string;
+  role?: MemberRole;
+  lojaNome?: string;
   criadaEm: number;
 };
 
@@ -25,7 +28,7 @@ export type TemaLogin = {
 
 export type ResultadoLogin =
   | { ok: true; sessao: Sessao }
-  | { ok: false; erro: string };
+  | { ok: false; erro: string; requer2fa?: boolean };
 
 type ConfigTema = {
   empresa: {
@@ -46,22 +49,12 @@ type ConfigTema = {
   };
 };
 
-const CHAVE_SESSAO = "beleza-sessao-v1";
 const CHAVE_CONFIG = "beleza-config-v6";
 
 export const ACESSO_TESTE = {
-  email: "admin@teste.com",
-  senha: "Admin@123",
+  email: "admin@minhaloja.com",
+  senha: "123456",
 };
-
-const usuariosTeste = [
-  {
-    email: ACESSO_TESTE.email,
-    senha: ACESSO_TESTE.senha,
-    nome: "Administrador",
-    tenantId: "demo",
-  },
-];
 
 export function identificarTenant(): string {
   if (typeof window === "undefined") return "demo";
@@ -75,66 +68,136 @@ export function identificarTenant(): string {
   return partes.length > 2 ? partes[0] : "demo";
 }
 
+async function buscarContextoAutenticado(email: string, nomePadrao: string): Promise<Sessao | null> {
+  try {
+    const resposta = await fetch("/api/v1/auth/me", { cache: "no-store" });
+
+    if (!resposta.ok) return null;
+
+    const dados = (await resposta.json()) as {
+      userId: string;
+      role: MemberRole;
+      tenant?: { id: string; name?: string } | null;
+    };
+
+    return {
+      email,
+      nome: nomePadrao || email,
+      tenantId: dados.tenant?.id ?? "",
+      role: dados.role,
+      lojaNome: dados.tenant?.name,
+      criadaEm: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function autenticar(
   email: string,
-  senha: string
+  senha: string,
+  codigo?: string
 ): Promise<ResultadoLogin> {
-  await new Promise((resolver) => setTimeout(resolver, 400));
-
+  const supabase = createClient();
   const emailNormalizado = email.trim().toLowerCase();
 
-  const usuario = usuariosTeste.find(
-    (item) => item.email === emailNormalizado && item.senha === senha
-  );
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: emailNormalizado,
+    password: senha,
+  });
 
-  if (!usuario) {
+  if (error || !data.user) {
     return { ok: false, erro: "E-mail ou senha incorretos." };
   }
 
-  return {
-    ok: true,
-    sessao: {
-      email: usuario.email,
-      nome: usuario.nome,
-      tenantId: usuario.tenantId,
-      criadaEm: Date.now(),
-    },
-  };
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (nivel?.nextLevel === "aal2" && nivel.currentLevel !== "aal2") {
+    const digitos = (codigo ?? "").replace(/\D/g, "");
+
+    if (digitos.length !== 6) {
+      return {
+        ok: false,
+        erro: "Informe o código de 6 dígitos do aplicativo autenticador.",
+        requer2fa: true,
+      };
+    }
+
+    const { data: fatores } = await supabase.auth.mfa.listFactors();
+    const fator = fatores?.totp?.[0];
+
+    if (!fator) {
+      await supabase.auth.signOut();
+      return { ok: false, erro: "Não foi possível validar o segundo fator." };
+    }
+
+    const { data: desafio, error: erroDesafio } = await supabase.auth.mfa.challenge({
+      factorId: fator.id,
+    });
+
+    if (erroDesafio || !desafio) {
+      await supabase.auth.signOut();
+      return { ok: false, erro: "Não foi possível iniciar a verificação." };
+    }
+
+    const { error: erroCodigo } = await supabase.auth.mfa.verify({
+      factorId: fator.id,
+      challengeId: desafio.id,
+      code: digitos,
+    });
+
+    if (erroCodigo) {
+      return { ok: false, erro: "Código inválido ou expirado.", requer2fa: true };
+    }
+  }
+
+  const nome =
+    (data.user.user_metadata?.name as string | undefined) ||
+    data.user.email ||
+    emailNormalizado;
+
+  const sessao = await buscarContextoAutenticado(
+    data.user.email || emailNormalizado,
+    nome
+  );
+
+  if (!sessao || !sessao.tenantId) {
+    await supabase.auth.signOut();
+    return { ok: false, erro: "Usuário sem loja vinculada." };
+  }
+
+  return { ok: true, sessao };
 }
 
-export function salvarSessao(sessao: Sessao, manterConectado: boolean) {
-  const destino = manterConectado ? localStorage : sessionStorage;
-  const outro = manterConectado ? sessionStorage : localStorage;
+export function salvarSessao(_sessao: Sessao, _manterConectado: boolean) {
+  // Sessão gerenciada por cookies HttpOnly do Supabase Auth (@supabase/ssr)
+}
 
-  outro.removeItem(CHAVE_SESSAO);
-  destino.setItem(CHAVE_SESSAO, JSON.stringify(sessao));
+export async function carregarSessaoAsync(): Promise<Sessao | null> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return null;
+
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (nivel?.nextLevel === "aal2" && nivel.currentLevel !== "aal2") return null;
+
+  const nome =
+    (user.user_metadata?.name as string | undefined) || user.email || "Usuário";
+
+  return buscarContextoAutenticado(user.email || "", nome);
 }
 
 export function carregarSessao(): Sessao | null {
-  const duracao = carregarConfigLogin().duracaoSessaoHoras * 60 * 60 * 1000;
-
-  for (const armazenamento of [sessionStorage, localStorage]) {
-    const bruto = armazenamento.getItem(CHAVE_SESSAO);
-
-    if (!bruto) continue;
-
-    try {
-      const sessao = JSON.parse(bruto) as Sessao;
-
-      if (Date.now() - sessao.criadaEm < duracao) return sessao;
-    } catch {
-      // sessão corrompida: ignora e segue para o login
-    }
-
-    armazenamento.removeItem(CHAVE_SESSAO);
-  }
-
   return null;
 }
 
-export function encerrarSessao() {
-  sessionStorage.removeItem(CHAVE_SESSAO);
-  localStorage.removeItem(CHAVE_SESSAO);
+export async function encerrarSessao() {
+  const supabase = createClient();
+  await supabase.auth.signOut();
 }
 
 export function temaDeConfig(config: Partial<ConfigTema> | null): TemaLogin {
@@ -166,13 +229,17 @@ export function carregarTemaLogin(): TemaLogin {
 }
 
 export async function confirmarSenhaSessao(senha: string): Promise<boolean> {
-  await new Promise((resolver) => setTimeout(resolver, 300));
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  const sessao = carregarSessao();
+  if (!user?.email) return false;
 
-  if (!sessao) return false;
+  const { error } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: senha,
+  });
 
-  const usuario = usuariosTeste.find((item) => item.email === sessao.email);
-
-  return usuario?.senha === senha;
+  return !error;
 }

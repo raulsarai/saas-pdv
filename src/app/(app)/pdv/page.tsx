@@ -13,6 +13,7 @@ import type { FormaPagamento, Modalidade, Produto } from "../../lib/dominio";
 import { BotaoExcluir, Campo, Miniatura } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
+import ListaClientes from "../componentes/ListaClientes";
 
 export default function PaginaPdv() {
   const {
@@ -516,11 +517,13 @@ export default function PaginaPdv() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <Campo rotulo="Cliente (opcional)">
                 <input
+                  list="clientes-cadastrados"
                   value={cliente}
                   onChange={(evento) => setCliente(evento.target.value)}
                   className={classeInput}
                   placeholder="Ex.: Maria Silva"
                 />
+                <ListaClientes />
               </Campo>
 
               <Campo rotulo="Pagamento">

@@ -149,6 +149,10 @@ export function carregarConfigLogin(): ConfigLogin {
 
 export function salvarConfigLogin(config: ConfigLogin) {
   localStorage.setItem(CHAVE_LOGIN, JSON.stringify(config));
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("config-login-salva"));
+  }
 }
 
 export function linkContato(contato: string) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,10 +11,19 @@ import { useDados } from "../dados/DadosProvider";
 const itensMenu = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/pdv", label: "PDV" },
-  { href: "/produtos", label: "Produtos e precific." },
-  { href: "/categorias", label: "Categorias e atributos" },
+  { href: "/caixa", label: "Caixa" },
+  { href: "/produtos", label: "Produtos" },
+  { href: "/categorias", label: "Categorias" },
   { href: "/fornecedores", label: "Fornecedores" },
+  { href: "/clientes", label: "Clientes" },
+  { href: "/relatorios", label: "Relatórios" },
+];
+
+const itensAdministracao = [
   { href: "/configuracoes", label: "Configurações" },
+  { href: "/configuracoes/equipe", label: "Equipe" },
+  { href: "/configuracoes/auditoria", label: "Auditoria" },
+  { href: "/configuracoes/seguranca", label: "Segurança" },
 ];
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -36,15 +45,35 @@ export default function Shell({ children }: { children: ReactNode }) {
     abrirSaidaModoCaixa,
     confirmarSaidaModoCaixa,
     fecharCupom,
-    copiarImagemCupom
+    copiarImagemCupom,
   } = useDados();
 
   const pathname = usePathname();
   const router = useRouter();
+  const [adminAberto, setAdminAberto] = useState(false);
+  const adminRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (modoCaixa && pathname !== "/pdv") router.replace("/pdv");
   }, [modoCaixa, pathname, router]);
+
+  useEffect(() => {
+    setAdminAberto(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    function aoClicarFora(evento: MouseEvent) {
+      if (!adminRef.current?.contains(evento.target as Node)) {
+        setAdminAberto(false);
+      }
+    }
+
+    document.addEventListener("mousedown", aoClicarFora);
+
+    return () => document.removeEventListener("mousedown", aoClicarFora);
+  }, []);
+
+  const adminAtivo = pathname.startsWith("/configuracoes");
 
   return (
     <main
@@ -58,44 +87,44 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div
         className={`mx-auto space-y-5 ${modoCaixa ? "max-w-none" : "max-w-6xl"}`}
       >
-      {modoCaixa ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3 shadow-sm">
-          <div className="flex min-w-0 items-center gap-3">
-            <Miniatura
-              src={config.empresa.logo}
-              nome={config.empresa.nome || "L"}
-              className="h-10 w-10 rounded-xl"
-            />
-            <div className="min-w-0">
-              <p className="truncate font-bold text-slate-900">
-                {config.empresa.nome || "Frente de caixa"}
-              </p>
-              <p className="text-xs text-slate-500">
-                Modo caixa • somente PDV
-              </p>
+        {modoCaixa ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3 shadow-sm">
+            <div className="flex min-w-0 items-center gap-3">
+              <Miniatura
+                src={config.empresa.logo}
+                nome={config.empresa.nome || "L"}
+                className="h-10 w-10 rounded-xl"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-bold text-slate-900">
+                  {config.empresa.nome || "Frente de caixa"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Modo caixa • somente PDV
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={pedirTelaCheia}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                Tela cheia do navegador
+              </button>
+              <button
+                onClick={abrirSaidaModoCaixa}
+                className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+              >
+                Sair do modo caixa
+              </button>
             </div>
           </div>
-
-          <div className="flex gap-2">
-            <button
-              onClick={pedirTelaCheia}
-              className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
-            >
-              Tela cheia do navegador
-            </button>
-            <button
-              onClick={abrirSaidaModoCaixa}
-              className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
-            >
-              Sair do modo caixa
-            </button>
-          </div>
-        </div>
-      ) : null}
+        ) : null}
 
         {!modoCaixa ? (
           <header
-            className={`rounded-2xl text-white shadow-md ${
+            className={`relative z-20 rounded-2xl text-white shadow-md ${
               config.aparencia.cabecalhoGradiente
                 ? "bg-gradient-to-r from-fuchsia-600 to-purple-600"
                 : "bg-purple-600"
@@ -135,16 +164,56 @@ export default function Shell({ children }: { children: ReactNode }) {
                     </Link>
                   );
                 })}
+
+                <div ref={adminRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setAdminAberto((atual) => !atual)}
+                    aria-expanded={adminAberto}
+                    className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                      adminAtivo
+                        ? "bg-white text-purple-700"
+                        : "text-white/90 hover:bg-white/15"
+                    }`}
+                  >
+                    Administração ▾
+                  </button>
+
+                  {adminAberto ? (
+                    <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
+                      {itensAdministracao.map((item) => {
+                        const ativoItem =
+                          item.href === "/configuracoes"
+                            ? pathname === "/configuracoes"
+                            : pathname.startsWith(item.href);
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            className={`block px-4 py-2 text-sm font-semibold ${
+                              ativoItem
+                                ? "bg-purple-50 text-purple-700"
+                                : "text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
               </nav>
             </div>
           </header>
         ) : null}
 
-      {erroArmazenamento ? (
-        <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-          {erroArmazenamento}
-        </p>
-      ) : null}
+        {erroArmazenamento ? (
+          <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+            {erroArmazenamento}
+          </p>
+        ) : null}
 
         {children}
       </div>

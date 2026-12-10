@@ -50,7 +50,7 @@ import {
   mesclarConfiguracoes,
   familiasCor,
   gerarEscala,
-  criarFornecedorVazio
+  criarFornecedorVazio,
 } from "../lib/dominio";
 import { Campo } from "../components/ui";
 
@@ -199,6 +199,527 @@ function useLogicaDados() {
     fornecedores,
     config,
   ]);
+
+  const catalogoPronto = useRef(false);
+  const catalogoEnviado = useRef("");
+  const catalogoFila = useRef<Promise<void>>(Promise.resolve());
+  const [catalogoVersao, setCatalogoVersao] = useState(0);
+
+  useEffect(() => {
+    if (!carregado) return;
+
+    let cancelado = false;
+
+    async function carregarCatalogo() {
+      try {
+        const resposta = await fetch("/api/v1/catalog", { cache: "no-store" });
+
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+        const dados = (await resposta.json()) as {
+          vazio: boolean;
+          categorias: Categoria[];
+          atributos: Atributo[];
+        };
+
+        if (cancelado) return;
+
+        if (!dados.vazio) {
+          catalogoEnviado.current = JSON.stringify({
+            categorias: dados.categorias,
+            atributos: dados.atributos,
+          });
+          setCategorias(dados.categorias);
+          setAtributos(dados.atributos);
+        }
+
+        catalogoPronto.current = true;
+        setCatalogoVersao((atual) => atual + 1);
+      } catch {
+        if (!cancelado) {
+          setErroArmazenamento(
+            "Não foi possível carregar o catálogo do servidor. Usando os dados locais.",
+          );
+        }
+      }
+    }
+
+    carregarCatalogo();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carregado]);
+
+  useEffect(() => {
+    if (!catalogoPronto.current) return;
+
+    const instantaneo = JSON.stringify({
+      categorias,
+      atributos: atributos.map(({ id, nome, opcoes }) => ({
+        id,
+        nome,
+        opcoes,
+      })),
+    });
+
+    if (instantaneo === catalogoEnviado.current) return;
+
+    const temporizador = setTimeout(() => {
+      catalogoFila.current = catalogoFila.current.then(async () => {
+        try {
+          const resposta = await fetch("/api/v1/catalog", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              categorias,
+              atributos: atributos.map((atributo) => ({
+                ...atributo,
+                padrao: atributosBase.some((base) => base.id === atributo.id),
+              })),
+            }),
+          });
+
+          if (!resposta.ok) {
+            const erro = await resposta.json().catch(() => null);
+
+            throw new Error(erro?.message ?? `HTTP ${resposta.status}`);
+          }
+
+          catalogoEnviado.current = instantaneo;
+          setSalvoEm(horaAgora());
+        } catch (erro) {
+          setErroArmazenamento(
+            `Não foi possível salvar no servidor: ${
+              erro instanceof Error ? erro.message : "erro desconhecido"
+            }`,
+          );
+        }
+      });
+    }, 700);
+
+    return () => clearTimeout(temporizador);
+  }, [categorias, atributos, catalogoVersao]);
+
+  // ===== Sincronização de fornecedores =====
+  const fornecedoresPronto = useRef(false);
+  const fornecedoresEnviado = useRef("");
+  const fornecedoresFila = useRef<Promise<void>>(Promise.resolve());
+  const [fornecedoresVersao, setFornecedoresVersao] = useState(0);
+
+  useEffect(() => {
+    if (!carregado) return;
+
+    let cancelado = false;
+
+    async function carregarFornecedores() {
+      try {
+        const resposta = await fetch("/api/v1/suppliers", {
+          cache: "no-store",
+        });
+
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+        const dados = (await resposta.json()) as {
+          vazio: boolean;
+          fornecedores: Fornecedor[];
+        };
+
+        if (cancelado) return;
+
+        if (!dados.vazio) {
+          fornecedoresEnviado.current = JSON.stringify(dados.fornecedores);
+          setFornecedores(dados.fornecedores);
+        }
+
+        fornecedoresPronto.current = true;
+        setFornecedoresVersao((atual) => atual + 1);
+      } catch {
+        if (!cancelado) {
+          setErroArmazenamento(
+            "Não foi possível carregar os fornecedores do servidor. Usando os dados locais.",
+          );
+        }
+      }
+    }
+
+    carregarFornecedores();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carregado]);
+
+  useEffect(() => {
+    if (!fornecedoresPronto.current) return;
+
+    const instantaneo = JSON.stringify(fornecedores);
+
+    if (instantaneo === fornecedoresEnviado.current) return;
+
+    const temporizador = setTimeout(() => {
+      fornecedoresFila.current = fornecedoresFila.current.then(async () => {
+        try {
+          const resposta = await fetch("/api/v1/suppliers", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fornecedores }),
+          });
+
+          if (!resposta.ok) {
+            const erro = await resposta.json().catch(() => null);
+
+            throw new Error(erro?.message ?? `HTTP ${resposta.status}`);
+          }
+
+          fornecedoresEnviado.current = instantaneo;
+          setSalvoEm(horaAgora());
+        } catch (erro) {
+          setErroArmazenamento(
+            `Não foi possível salvar fornecedores no servidor: ${
+              erro instanceof Error ? erro.message : "erro desconhecido"
+            }`,
+          );
+        }
+      });
+    }, 700);
+
+    return () => clearTimeout(temporizador);
+  }, [fornecedores, fornecedoresVersao]);
+
+  // ===== Sincronização de produtos e variações =====
+  const produtosPronto = useRef(false);
+  const produtosEnviado = useRef("");
+  const produtosFila = useRef<Promise<void>>(Promise.resolve());
+  const [produtosVersao, setProdutosVersao] = useState(0);
+
+  useEffect(() => {
+    if (!carregado) return;
+
+    let cancelado = false;
+
+    async function carregarProdutos() {
+      try {
+        const resposta = await fetch("/api/v1/products", { cache: "no-store" });
+
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+        const dados = (await resposta.json()) as {
+          vazio: boolean;
+          produtos: Produto[];
+        };
+
+        if (cancelado) return;
+
+        if (!dados.vazio) {
+          produtosEnviado.current = JSON.stringify(dados.produtos);
+          setProdutos(dados.produtos);
+        }
+
+        produtosPronto.current = true;
+        setProdutosVersao((atual) => atual + 1);
+      } catch {
+        if (!cancelado) {
+          setErroArmazenamento(
+            "Não foi possível carregar os produtos do servidor. Usando os dados locais.",
+          );
+        }
+      }
+    }
+
+    carregarProdutos();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carregado]);
+
+  useEffect(() => {
+    if (!produtosPronto.current) return;
+
+    const instantaneo = JSON.stringify(produtos);
+
+    if (instantaneo === produtosEnviado.current) return;
+
+    const temporizador = setTimeout(() => {
+      produtosFila.current = produtosFila.current.then(async () => {
+        await Promise.allSettled([
+          catalogoFila.current,
+          fornecedoresFila.current,
+        ]);
+
+        try {
+          const resposta = await fetch("/api/v1/products", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ produtos }),
+          });
+
+          if (!resposta.ok) {
+            const erro = await resposta.json().catch(() => null);
+
+            throw new Error(erro?.message ?? `HTTP ${resposta.status}`);
+          }
+
+          produtosEnviado.current = instantaneo;
+          setSalvoEm(horaAgora());
+        } catch (erro) {
+          setErroArmazenamento(
+            `Não foi possível salvar produtos no servidor: ${
+              erro instanceof Error ? erro.message : "erro desconhecido"
+            }`,
+          );
+        }
+      });
+    }, 1200);
+
+    return () => clearTimeout(temporizador);
+  }, [produtos, produtosVersao]);
+
+    // ===== Sincronização das configurações da loja =====
+  const configPronto = useRef(false);
+  const configEnviado = useRef("");
+  const configFila = useRef<Promise<void>>(Promise.resolve());
+  const [configVersao, setConfigVersao] = useState(0);
+  const [loginVersao, setLoginVersao] = useState(0);
+
+  useEffect(() => {
+    function aoSalvarLogin() {
+      setLoginVersao((atual) => atual + 1);
+    }
+
+    window.addEventListener("config-login-salva", aoSalvarLogin);
+
+    return () => window.removeEventListener("config-login-salva", aoSalvarLogin);
+  }, []);
+
+  useEffect(() => {
+    if (!carregado) return;
+
+    let cancelado = false;
+
+    async function carregarConfiguracoes() {
+      try {
+        const resposta = await fetch("/api/v1/settings", { cache: "no-store" });
+
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+        const dados = (await resposta.json()) as {
+          vazio: boolean;
+          config: Partial<Configuracoes>;
+          login: Record<string, unknown>;
+        };
+
+        if (cancelado) return;
+
+        if (!dados.vazio) {
+          const mesclada = mesclarConfiguracoes(dados.config);
+
+          configEnviado.current = JSON.stringify({
+            config: mesclada,
+            login: dados.login,
+          });
+          setConfig(mesclada);
+          localStorage.setItem("beleza-login-v1", JSON.stringify(dados.login));
+        }
+
+        configPronto.current = true;
+        setConfigVersao((atual) => atual + 1);
+      } catch {
+        if (!cancelado) {
+          setErroArmazenamento(
+            "Não foi possível carregar as configurações do servidor. Usando os dados locais.",
+          );
+        }
+      }
+    }
+
+    carregarConfiguracoes();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carregado]);
+
+  useEffect(() => {
+    if (!configPronto.current) return;
+
+    let login: Record<string, unknown> = {};
+
+    try {
+      login = JSON.parse(localStorage.getItem("beleza-login-v1") ?? "{}");
+    } catch {
+      login = {};
+    }
+
+    const instantaneo = JSON.stringify({ config, login });
+
+    if (instantaneo === configEnviado.current) return;
+
+    const temporizador = setTimeout(() => {
+      configFila.current = configFila.current.then(async () => {
+        try {
+          const resposta = await fetch("/api/v1/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: instantaneo,
+          });
+
+          if (!resposta.ok) {
+            const erro = await resposta.json().catch(() => null);
+
+            throw new Error(erro?.message ?? `HTTP ${resposta.status}`);
+          }
+
+          configEnviado.current = instantaneo;
+          setSalvoEm(horaAgora());
+        } catch (erro) {
+          setErroArmazenamento(
+            `Não foi possível salvar as configurações no servidor: ${
+              erro instanceof Error ? erro.message : "erro desconhecido"
+            }`,
+          );
+        }
+      });
+    }, 900);
+
+    return () => clearTimeout(temporizador);
+  }, [config, configVersao, loginVersao]);
+
+
+
+  // ===== Sincronização de vendas (PDV no servidor) =====
+  const chaveVenda = useRef("");
+  const vendaEmCurso = useRef(false);
+
+  useEffect(() => {
+    chaveVenda.current = "";
+  }, [carrinho, desconto, cliente, formaPagamento]);
+
+  async function recarregarProdutosDoServidor() {
+    try {
+      const resposta = await fetch("/api/v1/products", { cache: "no-store" });
+
+      if (!resposta.ok) return;
+
+      const dados = (await resposta.json()) as { produtos: Produto[] };
+
+      produtosEnviado.current = JSON.stringify(dados.produtos);
+      atualizarSnapshotEstoque(dados.produtos);
+      setProdutos(dados.produtos);
+    } catch {
+      // mantém o estoque local; será corrigido no próximo carregamento
+    }
+  }
+
+  useEffect(() => {
+    if (!carregado) return;
+
+    let cancelado = false;
+
+    async function carregarVendas() {
+      try {
+        const resposta = await fetch("/api/v1/sales", { cache: "no-store" });
+
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+
+        const dados = (await resposta.json()) as {
+          cupons: Cupom[];
+          vendas: Venda[];
+        };
+
+        if (cancelado) return;
+
+        setCupons(dados.cupons);
+        setVendas(dados.vendas);
+      } catch {
+        if (!cancelado) {
+          setErroArmazenamento(
+            "Não foi possível carregar as vendas do servidor. Usando os dados locais.",
+          );
+        }
+      }
+    }
+
+    carregarVendas();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carregado]);
+
+  // ===== Estoque: ajustes pontuais enviados ao servidor =====
+  const estoqueEnviado = useRef<Record<string, number>>({});
+  const estoqueFila = useRef<Promise<void>>(Promise.resolve());
+
+  function atualizarSnapshotEstoque(lista: Produto[]) {
+    const mapa: Record<string, number> = {};
+
+    lista.forEach((item) => {
+      item.variacoes.forEach((variacao) => {
+        mapa[variacao.id] = variacao.estoque;
+      });
+    });
+
+    estoqueEnviado.current = mapa;
+  }
+
+  useEffect(() => {
+    if (!carregado || !produtosPronto.current) return;
+
+    if (Object.keys(estoqueEnviado.current).length === 0) {
+      atualizarSnapshotEstoque(produtos);
+      return;
+    }
+
+    const alteracoes = produtos.flatMap((item) =>
+      item.variacoes
+        .filter(
+          (variacao) =>
+            variacao.id in estoqueEnviado.current &&
+            estoqueEnviado.current[variacao.id] !== variacao.estoque,
+        )
+        .map((variacao) => ({
+          variant_id: variacao.id,
+          stock: variacao.estoque,
+        })),
+    );
+
+    if (alteracoes.length === 0) return;
+
+    const temporizador = setTimeout(() => {
+      estoqueFila.current = estoqueFila.current.then(async () => {
+        await Promise.allSettled([produtosFila.current]);
+
+        try {
+          const resposta = await fetch("/api/v1/stock", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ items: alteracoes }),
+          });
+
+          if (!resposta.ok) {
+            const erro = await resposta.json().catch(() => null);
+
+            throw new Error(erro?.message ?? `HTTP ${resposta.status}`);
+          }
+
+          alteracoes.forEach((alteracao) => {
+            estoqueEnviado.current[alteracao.variant_id] = alteracao.stock;
+          });
+          setSalvoEm(horaAgora());
+        } catch (erro) {
+          setErroArmazenamento(
+            `Não foi possível ajustar o estoque no servidor: ${
+              erro instanceof Error ? erro.message : "erro desconhecido"
+            }`,
+          );
+        }
+      });
+    }, 900);
+
+    return () => clearTimeout(temporizador);
+  }, [produtos, produtosVersao]);
 
   const varejoAtivo = config.comercial.vendaVarejo;
   const atacadoAtivo = config.comercial.vendaAtacado;
@@ -380,7 +901,10 @@ function useLogicaDados() {
     const faturamentoMes = mesAtual
       ? vendas
           .filter((venda) => venda.data.startsWith(mesAtual))
-          .reduce((soma, venda) => soma + venda.quantidade * venda.precoPraticado, 0)
+          .reduce(
+            (soma, venda) => soma + venda.quantidade * venda.precoPraticado,
+            0,
+          )
       : 0;
 
     let faturamento = 0;
@@ -617,9 +1141,8 @@ function useLogicaDados() {
       }),
     );
 
-    const cuponsNoPeriodo = new Set(
-      vendasPeriodo.map((venda) => venda.cupomId),
-    ).size;
+    const cuponsNoPeriodo = new Set(vendasPeriodo.map((venda) => venda.cupomId))
+      .size;
 
     return {
       faturamento,
@@ -1614,8 +2137,10 @@ function useLogicaDados() {
     setCarrinho((atual) => atual.filter((_, posicao) => posicao !== indice));
   }
 
-  function finalizarVenda() {
+  async function finalizarVenda() {
     setErroPdv("");
+
+    if (vendaEmCurso.current) return;
 
     if (carrinho.length === 0) {
       setErroPdv("Adicione ao menos um item ao carrinho.");
@@ -1627,124 +2152,135 @@ function useLogicaDados() {
       return;
     }
 
-    const dataIso = new Date().toISOString();
-    const dataLocal = hojeLocal();
-    const cupomId = gerarId();
-    const numero =
-      cupons.reduce((maior, item) => Math.max(maior, item.numero), 0) + 1;
-
-    const fatorDesconto =
-      subtotalCarrinho > 0 ? 1 - descontoAplicado / subtotalCarrinho : 1;
-
-    const novasVendas: Venda[] = [];
-    const itensCupom: ItemCupom[] = [];
-
-    carrinho.forEach((item) => {
+    const itens = carrinho.flatMap((item) => {
       const produtoItem = produtos.find((p) => p.id === item.produtoId);
       const variacaoItem = produtoItem?.variacoes.find(
         (v) => v.id === item.varianteId,
       );
 
-      if (!produtoItem || !variacaoItem) return;
+      if (!produtoItem || !variacaoItem) return [];
 
-      const rotulo = rotuloVariacao(produtoItem, variacaoItem, todosAtributos);
-
-      const valoresVenda: Record<string, string> = {};
+      const valores: Record<string, string> = {};
 
       todosAtributos.forEach((atributo) => {
         const valorAtributo = (variacaoItem.valores[atributo.id] ?? "").trim();
 
         if (produtoItem.camposAtivos[atributo.id] && valorAtributo) {
-          valoresVenda[atributo.id] = valorAtributo;
+          valores[atributo.id] = valorAtributo;
         }
       });
 
-      novasVendas.push({
-        id: gerarId(),
-        cupomId,
-        produtoId: produtoItem.id,
-        varianteId: variacaoItem.id,
-        nomeProduto: produtoItem.nome,
-        rotuloVariacao: rotulo,
-        sku: variacaoItem.sku,
-        valores: valoresVenda,
-        categoriaId: produtoItem.categoriaId,
-        subcategoriaId: produtoItem.subcategoriaId,
-        fornecedorId: produtoItem.fornecedorId ?? "",
-        modalidade: item.modalidade,
-        quantidade: item.quantidade,
-        precoPraticado: item.precoPraticado * fatorDesconto,
-        custoUnitario: calcularCustoUnitario(produtoItem),
-        percEmbutidos:
-          produtoItem.taxaCartao +
-          produtoItem.impostos +
-          produtoItem.custoFixoRateado,
-        data: dataLocal,
-        formaPagamento,
-      });
+      const precoCatalogo = precoProduto(produtoItem, item.modalidade);
 
-      itensCupom.push({
-        nome:
-          rotulo === "Único"
-            ? produtoItem.nome
-            : `${produtoItem.nome} - ${rotulo}`,
-        sku: variacaoItem.sku,
-        modalidade: item.modalidade,
-        quantidade: item.quantidade,
-        precoUnitario: item.precoPraticado,
-        total: item.quantidade * item.precoPraticado,
-      });
+      return [
+        {
+          variant_id: variacaoItem.id,
+          modality: item.modalidade,
+          quantity: item.quantidade,
+          ...(Math.abs(item.precoPraticado - precoCatalogo) > 0.001
+            ? { unit_price: item.precoPraticado }
+            : {}),
+          rotulo: rotuloVariacao(produtoItem, variacaoItem, todosAtributos),
+          valores,
+        },
+      ];
     });
 
-    const novoCupom: Cupom = {
-      id: cupomId,
-      numero,
-      dataHora: dataIso,
-      cliente: cliente.trim(),
-      formaPagamento,
-      itens: itensCupom,
-      subtotal: subtotalCarrinho,
-      desconto: descontoAplicado,
-      total: totalCarrinho,
-    };
+    if (itens.length === 0) {
+      setErroPdv("Os itens do carrinho não existem mais. Remova-os e tente de novo.");
+      return;
+    }
 
-    setProdutos((atual) =>
-      atual.map((produtoAtual) => ({
-        ...produtoAtual,
-        variacoes: produtoAtual.variacoes.map((variacao) => {
-          const vendido = carrinho
-            .filter((item) => item.varianteId === variacao.id)
-            .reduce((soma, item) => soma + item.quantidade, 0);
+    if (!chaveVenda.current) chaveVenda.current = gerarId();
 
-          return vendido > 0
-            ? { ...variacao, estoque: Math.max(0, variacao.estoque - vendido) }
-            : variacao;
+    vendaEmCurso.current = true;
+
+    try {
+      const resposta = await fetch("/api/v1/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: chaveVenda.current,
+          customerName: cliente.trim() || null,
+          discount: Number(descontoAplicado.toFixed(2)),
+          items: itens,
+          payments: [
+            { method: formaPagamento, amount: Number(totalCarrinho.toFixed(2)) },
+          ],
         }),
-      })),
-    );
+      });
 
-    setVendas((atual) => [...novasVendas, ...atual]);
-    setCupons((atual) => [novoCupom, ...atual]);
-    setAvisoCupom(null);
-    setCupomAberto(novoCupom);
+      const dados = await resposta.json().catch(() => null);
 
-    setCarrinho([]);
-    setCliente("");
-    setDesconto(0);
-    setFormaPagamento(config.comercial.formaPagamentoPadrao);
+      if (!resposta.ok) {
+        throw new Error(dados?.message ?? `HTTP ${resposta.status}`);
+      }
+
+      const novoCupom = dados.cupom as Cupom;
+      const novasVendas = dados.vendas as Venda[];
+
+      setVendas((atual) => [
+        ...novasVendas,
+        ...atual.filter((item) => item.cupomId !== novoCupom.id),
+      ]);
+      setCupons((atual) => [
+        novoCupom,
+        ...atual.filter((item) => item.id !== novoCupom.id),
+      ]);
+
+      await recarregarProdutosDoServidor();
+
+      setAvisoCupom(null);
+      setCupomAberto(novoCupom);
+      setCarrinho([]);
+      setCliente("");
+      setDesconto(0);
+      setFormaPagamento(config.comercial.formaPagamentoPadrao);
+      chaveVenda.current = "";
+    } catch (erro) {
+      setErroPdv(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível finalizar a venda.",
+      );
+    } finally {
+      vendaEmCurso.current = false;
+    }
   }
 
-  function excluirCupom(cupomId: string) {
+  async function excluirCupom(cupomId: string) {
     if (
       !window.confirm(
-        "Excluir este cupom e as vendas dele? Os indicadores do dashboard serão recalculados.",
+        "Cancelar este cupom? Os itens voltam ao estoque e a venda sai do dashboard.",
       )
     ) {
       return;
     }
 
-    setCupons((atual) => atual.filter((item) => item.id !== cupomId));
-    setVendas((atual) => atual.filter((item) => item.cupomId !== cupomId));
+    try {
+      const resposta = await fetch(`/api/v1/sales/${cupomId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Cancelado pelo usuário" }),
+      });
+
+      const dados = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) {
+        throw new Error(dados?.message ?? `HTTP ${resposta.status}`);
+      }
+
+      setCupons((atual) => atual.filter((item) => item.id !== cupomId));
+      setVendas((atual) => atual.filter((item) => item.cupomId !== cupomId));
+
+      await recarregarProdutosDoServidor();
+    } catch (erro) {
+      window.alert(
+        `Não foi possível cancelar o cupom: ${
+          erro instanceof Error ? erro.message : "erro desconhecido"
+        }`,
+      );
+    }
   }
 
   function abrirCupom(cupom: Cupom) {
@@ -2006,7 +2542,9 @@ const DadosContext = createContext<Dados | null>(null);
 export function DadosProvider({ children }: { children: ReactNode }) {
   const valor = useLogicaDados();
 
-  return <DadosContext.Provider value={valor}>{children}</DadosContext.Provider>;
+  return (
+    <DadosContext.Provider value={valor}>{children}</DadosContext.Provider>
+  );
 }
 
 export function useDados(): Dados {

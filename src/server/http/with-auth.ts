@@ -1,0 +1,95 @@
+import { NextRequest, connection } from 'next/server';
+import { createServerSupabaseClient } from '@/app/lib/supabase/server';
+import { ApiError, handleApiError } from './api-error';
+
+export type MemberRole = 'owner' | 'manager' | 'cashier';
+
+export interface AuthContext<TParams = Record<string, string>> {
+  userId: string;
+  tenantId: string;
+  role: MemberRole;
+  requestId: string;
+  params: TParams;
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
+}
+
+type RouteContext<TParams> = {
+  params: Promise<TParams>;
+};
+
+type AuthenticatedHandler<TParams> = (
+  req: NextRequest,
+  ctx: AuthContext<TParams>
+) => Promise<Response>;
+
+export function withAuth<TParams = Record<string, string>>(
+  allowedRoles: MemberRole[],
+  handler: AuthenticatedHandler<TParams>
+) {
+  return async (req: NextRequest, routeContext?: RouteContext<TParams>) => {
+    await connection();
+
+    const requestId = crypto.randomUUID();
+
+    try {
+      const supabase = await createServerSupabaseClient();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        throw new ApiError(401, 'UNAUTHORIZED', 'Sessão inválida ou expirada.');
+      }
+
+      const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+      if (nivel?.nextLevel === 'aal2' && nivel.currentLevel !== 'aal2') {
+        throw new ApiError(
+          401,
+          'MFA_REQUIRED',
+          'Confirme o código de verificação em duas etapas para continuar.'
+        );
+      }
+
+      const requestedTenantId =
+        req.headers.get('x-tenant-id') ?? req.cookies.get('active_tenant_id')?.value;
+
+      let query = supabase
+        .from('tenant_members')
+        .select('tenant_id, role')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true });
+
+      if (requestedTenantId) {
+        query = query.eq('tenant_id', requestedTenantId);
+      }
+
+      const { data: memberships, error: memberError } = await query.limit(1);
+      const membership = memberships?.[0];
+
+      if (memberError || !membership) {
+        throw new ApiError(403, 'TENANT_NOT_FOUND', 'Usuário sem loja vinculada.');
+      }
+
+      const role = membership.role as MemberRole;
+
+      if (!allowedRoles.includes(role)) {
+        throw new ApiError(403, 'FORBIDDEN', 'Permissão insuficiente para esta ação.');
+      }
+
+      const params = routeContext?.params ? await routeContext.params : ({} as TParams);
+
+      return await handler(req, {
+        userId: user.id,
+        tenantId: membership.tenant_id,
+        role,
+        requestId,
+        params,
+        supabase,
+      });
+    } catch (error) {
+      return handleApiError(error, requestId);
+    }
+  };
+}

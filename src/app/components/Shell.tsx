@@ -8,25 +8,42 @@ import { classeInput } from "../lib/dominio";
 import { Miniatura, CupomVisual } from "./ui";
 import { useDados } from "../dados/DadosProvider";
 
-const itensMenu = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/pdv", label: "PDV" },
-  { href: "/caixa", label: "Caixa" },
-  { href: "/produtos", label: "Produtos" },
-  { href: "/categorias", label: "Categorias" },
-  { href: "/fornecedores", label: "Fornecedores" },
-  { href: "/insumos", label: "Insumos" },
-  { href: "/clientes", label: "Clientes" },
-  { href: "/relatorios", label: "Relatórios" },
-  { href: "/comissoes", label: "Comissões" },
+const grupos = [
+  {
+    nome: "Vendas",
+    itens: [
+      { href: "/pdv", label: "PDV" },
+      { href: "/caixa", label: "Caixa" },
+      { href: "/clientes", label: "Clientes" },
+      { href: "/comissoes", label: "Comissões" },
+      { href: "/relatorios", label: "Relatórios" },
+    ],
+  },
+  {
+    nome: "Cadastros",
+    itens: [
+      { href: "/produtos", label: "Produtos" },
+      { href: "/categorias", label: "Categorias" },
+      { href: "/insumos", label: "Insumos" },
+      { href: "/fornecedores", label: "Fornecedores" },
+    ],
+  },
+  {
+    nome: "Administração",
+    itens: [
+      { href: "/configuracoes", label: "Configurações" },
+      { href: "/configuracoes/equipe", label: "Equipe" },
+      { href: "/configuracoes/auditoria", label: "Auditoria" },
+      { href: "/configuracoes/seguranca", label: "Segurança" },
+    ],
+  },
 ];
 
-const itensAdministracao = [
-  { href: "/configuracoes", label: "Configurações" },
-  { href: "/configuracoes/equipe", label: "Equipe" },
-  { href: "/configuracoes/auditoria", label: "Auditoria" },
-  { href: "/configuracoes/seguranca", label: "Segurança" },
-];
+function itemAtivo(pathname: string, href: string) {
+  return href === "/configuracoes"
+    ? pathname === href
+    : pathname.startsWith(href);
+}
 
 export default function Shell({ children }: { children: ReactNode }) {
   const {
@@ -52,21 +69,21 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   const pathname = usePathname();
   const router = useRouter();
-  const [adminAberto, setAdminAberto] = useState(false);
-  const adminRef = useRef<HTMLDivElement>(null);
+  const [menuAberto, setMenuAberto] = useState<string | null>(null);
+  const menuRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (modoCaixa && pathname !== "/pdv") router.replace("/pdv");
   }, [modoCaixa, pathname, router]);
 
   useEffect(() => {
-    setAdminAberto(false);
+    setMenuAberto(null);
   }, [pathname]);
 
   useEffect(() => {
     function aoClicarFora(evento: MouseEvent) {
-      if (!adminRef.current?.contains(evento.target as Node)) {
-        setAdminAberto(false);
+      if (!menuRef.current?.contains(evento.target as Node)) {
+        setMenuAberto(null);
       }
     }
 
@@ -74,8 +91,6 @@ export default function Shell({ children }: { children: ReactNode }) {
 
     return () => document.removeEventListener("mousedown", aoClicarFora);
   }, []);
-
-  const adminAtivo = pathname.startsWith("/configuracoes");
 
   return (
     <main
@@ -148,65 +163,63 @@ export default function Shell({ children }: { children: ReactNode }) {
                 </span>
               </Link>
 
-              <nav className="flex flex-1 flex-wrap items-center justify-end gap-1">
-                {itensMenu.map((item) => {
-                  const ativoNoMenu = pathname.startsWith(item.href);
+              <nav
+              ref={menuRef}
+              className="flex flex-1 flex-wrap items-center justify-end gap-1"
+            >
+              <Link
+                href="/dashboard"
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                  pathname.startsWith("/dashboard")
+                    ? "bg-white text-purple-700"
+                    : "text-white/90 hover:bg-white/15"
+                }`}
+              >
+                Dashboard
+              </Link>
 
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
+              {grupos.map((grupo) => {
+                const aberto = menuAberto === grupo.nome;
+                const ativoNoGrupo = grupo.itens.some((item) =>
+                  itemAtivo(pathname, item.href),
+                );
+
+                return (
+                  <div key={grupo.nome} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setMenuAberto(aberto ? null : grupo.nome)}
+                      aria-expanded={aberto}
                       className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                        ativoNoMenu
+                        ativoNoGrupo || aberto
                           ? "bg-white text-purple-700"
                           : "text-white/90 hover:bg-white/15"
                       }`}
                     >
-                      {item.label}
-                    </Link>
-                  );
-                })}
+                      {grupo.nome} ▾
+                    </button>
 
-                <div ref={adminRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setAdminAberto((atual) => !atual)}
-                    aria-expanded={adminAberto}
-                    className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                      adminAtivo
-                        ? "bg-white text-purple-700"
-                        : "text-white/90 hover:bg-white/15"
-                    }`}
-                  >
-                    Administração ▾
-                  </button>
-
-                  {adminAberto ? (
-                    <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
-                      {itensAdministracao.map((item) => {
-                        const ativoItem =
-                          item.href === "/configuracoes"
-                            ? pathname === "/configuracoes"
-                            : pathname.startsWith(item.href);
-
-                        return (
+                    {aberto ? (
+                      <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
+                        {grupo.itens.map((item) => (
                           <Link
                             key={item.href}
                             href={item.href}
                             className={`block px-4 py-2 text-sm font-semibold ${
-                              ativoItem
+                              itemAtivo(pathname, item.href)
                                 ? "bg-purple-50 text-purple-700"
                                 : "text-slate-700 hover:bg-slate-50"
                             }`}
                           >
                             {item.label}
                           </Link>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              </nav>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </nav>
             </div>
           </header>
         ) : null}

@@ -19,6 +19,7 @@ import { Campo, Caixa, ImagemUpload, CupomVisual } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import ConfiguracaoLogin from "../../components/ConfiguracaoLogin";
 import { useDados } from "../../dados/DadosProvider";
+import { salvarSecaoConfig, useEstadoConfig } from "../../lib/useConfigSecoes";
 
 export default function PaginaConfiguracoes() {
   const {
@@ -53,6 +54,7 @@ export default function PaginaConfiguracoes() {
     importarBackup,
     apagarDados
   } = useDados();
+  const estadoConfig = useEstadoConfig();
 
   return (
       <section className="space-y-6">
@@ -78,22 +80,52 @@ export default function PaginaConfiguracoes() {
                 }`}
               >
                 {rotulo}
+                {estadoConfig.sujas.includes(valor) ? (
+                  <span
+                    title="Alterações não salvas"
+                    className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-500"
+                  />
+                ) : null}
               </button>
             ))}
           </div>
 
-          <p
-            role="status"
-            className={`pb-3 text-xs font-medium ${
-              erroArmazenamento ? "text-rose-600" : "text-emerald-700"
-            }`}
-          >
-            {erroArmazenamento
-              ? "Não foi possível salvar"
-              : salvoEm
-                ? `✓ Alterações salvas automaticamente • ${salvoEm}`
-                : "✓ As alterações são salvas automaticamente"}
-          </p>
+          {secaoConfig !== "dados" ? (
+            <div className="flex flex-wrap items-center gap-3 pb-3">
+              <p
+                role="status"
+                className={
+                  "text-xs font-medium " +
+                  (estadoConfig.erro
+                    ? "text-rose-600"
+                    : estadoConfig.sujas.includes(secaoConfig)
+                      ? "text-amber-700"
+                      : "text-emerald-700")
+                }
+              >
+                {estadoConfig.erro
+                  ? estadoConfig.erro
+                  : estadoConfig.sujas.includes(secaoConfig)
+                    ? "Alterações não salvas nesta aba"
+                    : salvoEm
+                      ? "✓ Tudo salvo • " + salvoEm
+                      : "✓ Nada para salvar"}
+              </p>
+              <button
+                type="button"
+                onClick={() => salvarSecaoConfig(secaoConfig)}
+                disabled={
+                  !estadoConfig.sujas.includes(secaoConfig) ||
+                  estadoConfig.salvando !== null
+                }
+                className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+              >
+                {estadoConfig.salvando === secaoConfig
+                  ? "Salvando..."
+                  : "Salvar alterações"}
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {secaoConfig === "empresa" ? (

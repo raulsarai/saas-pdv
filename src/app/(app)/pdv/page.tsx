@@ -14,6 +14,7 @@ import { BotaoExcluir, Campo, Miniatura } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
 import ListaClientes from "../componentes/ListaClientes";
+import { confirmar } from "../../lib/dialogo";
 
 export default function PaginaPdv() {
   const {
@@ -211,10 +212,10 @@ export default function PaginaPdv() {
     );
   }
 
-  function limparCarrinho() {
+  async function limparCarrinho() {
     if (carrinho.length === 0) return;
 
-    if (window.confirm("Remover todos os itens do carrinho?")) {
+    if ((await confirmar("Remover todos os itens do carrinho?"))) {
       setCarrinho([]);
       setErroPdv("");
     }

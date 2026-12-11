@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { confirmar } from "../lib/dialogo";
 
 type Estado = { pendencias: string[]; salvando: boolean; erro: string };
 
@@ -61,8 +62,15 @@ export default function BarraSalvar() {
     window.dispatchEvent(new Event("salvar-alteracoes"));
   }
 
-  function descartar() {
-    if (window.confirm("Descartar as alterações não salvas e recarregar os dados do servidor?")) {
+  async function descartar() {
+    if ((await confirmar({
+        titulo: "Descartar alterações?",
+        mensagem:
+          "As alterações não salvas serão perdidas e os dados serão recarregados do servidor.",
+        confirmarTexto: "Descartar",
+        cancelarTexto: "Continuar editando",
+        perigo: true,
+      }))) {
       window.location.reload();
     }
   }

@@ -53,6 +53,9 @@ import {
   criarFornecedorVazio,
 } from "../lib/dominio";
 import { Campo } from "../components/ui";
+import { assinaturaCanonica, produtosMudaram } from "../lib/assinatura";
+import { configLoginPadrao } from "../lib/configLogin";
+import { confirmar, avisar } from "../lib/dialogo";
 
 export type Aba =
   | "produtos"
@@ -547,50 +550,127 @@ function useLogicaDados() {
     };
   }, [carregado]);
 
+  // Configurações: cada aba é salva separadamente, em lote, ao clicar em Salvar
+  const configAtualRef = useRef(config);
+  const [baseConfigVersao, setBaseConfigVersao] = useState(0);
+  const [secaoSalvando, setSecaoSalvando] = useState<string | null>(null);
+  const [erroSecao, setErroSecao] = useState("");
+
   useEffect(() => {
-    if (!configPronto.current) return;
+    configAtualRef.current = config;
+  }, [config]);
 
-    let login: Record<string, unknown> = {};
-
+  function lerBaseConfig(): { config: Configuracoes; login: Record<string, unknown> } {
     try {
-      login = JSON.parse(localStorage.getItem("beleza-login-v1") ?? "{}");
+      const bruto = JSON.parse(configEnviado.current || "null");
+
+      if (bruto && bruto.config) {
+        return {
+          config: mesclarConfiguracoes(bruto.config),
+          login: bruto.login ?? {},
+        };
+      }
     } catch {
-      login = {};
+      // usa o padrão
     }
 
-    const instantaneo = JSON.stringify({ config, login });
+    return { config: configuracoesPadrao, login: {} };
+  }
 
-    if (instantaneo === configEnviado.current) return;
+  function lerLoginLocal(): Record<string, unknown> {
+    try {
+      return JSON.parse(localStorage.getItem("beleza-login-v1") ?? "{}");
+    } catch {
+      return {};
+    }
+  }
 
-    const temporizador = setTimeout(() => {
+  const secoesConfigSujas = useMemo(() => {
+    if (!configPronto.current) return [] as string[];
+
+    const base = lerBaseConfig();
+    const lista: string[] = [];
+
+    (["empresa", "comercial", "cupom", "aparencia"] as const).forEach((secao) => {
+      if (assinaturaCanonica(config[secao]) !== assinaturaCanonica(base.config[secao])) {
+        lista.push(secao);
+      }
+    });
+
+    if (
+      assinaturaCanonica({ ...configLoginPadrao, ...lerLoginLocal() }) !==
+      assinaturaCanonica({ ...configLoginPadrao, ...base.login })
+    ) {
+      lista.push("login");
+    }
+
+    return lista;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, configVersao, loginVersao, baseConfigVersao]);
+
+  useEffect(() => {
+    function aoSalvarSecao(evento: Event) {
+      const secao = String((evento as CustomEvent<string>).detail);
+
+      if (!["empresa", "comercial", "cupom", "aparencia", "login"].includes(secao)) {
+        return;
+      }
+
       configFila.current = configFila.current.then(async () => {
+        setErroSecao("");
+        setSecaoSalvando(secao);
+
         try {
+          const base = lerBaseConfig();
+          const configNova = (
+            secao === "login"
+              ? base.config
+              : { ...base.config, [secao]: configAtualRef.current[secao as "empresa"] }
+          ) as Configuracoes;
+          const loginNovo = secao === "login" ? lerLoginLocal() : base.login;
+          const corpo = JSON.stringify({ config: configNova, login: loginNovo });
+
           const resposta = await fetch("/api/v1/settings", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: instantaneo,
+            body: corpo,
           });
 
           if (!resposta.ok) {
             const erro = await resposta.json().catch(() => null);
 
-            throw new Error(erro?.message ?? `HTTP ${resposta.status}`);
+            throw new Error(erro?.message ?? "HTTP " + resposta.status);
           }
 
-          configEnviado.current = instantaneo;
+          configEnviado.current = corpo;
           setSalvoEm(horaAgora());
+          setBaseConfigVersao((atual) => atual + 1);
         } catch (erro) {
-          setErroArmazenamento(
-            `Não foi possível salvar as configurações no servidor: ${
-              erro instanceof Error ? erro.message : "erro desconhecido"
-            }`,
+          setErroSecao(
+            "Não foi possível salvar: " +
+              (erro instanceof Error ? erro.message : "erro desconhecido"),
           );
+        } finally {
+          setSecaoSalvando(null);
         }
       });
-    }, 900);
+    }
 
-    return () => clearTimeout(temporizador);
-  }, [config, configVersao, loginVersao]);
+    window.addEventListener("config-salvar-secao", aoSalvarSecao);
+
+    return () => window.removeEventListener("config-salvar-secao", aoSalvarSecao);
+  }, []);
+
+  useEffect(() => {
+    const detalhe = {
+      sujas: secoesConfigSujas,
+      salvando: secaoSalvando,
+      erro: erroSecao,
+    };
+
+    (window as unknown as { __configEstado?: unknown }).__configEstado = detalhe;
+    window.dispatchEvent(new CustomEvent("config-estado", { detail: detalhe }));
+  }, [secoesConfigSujas, secaoSalvando, erroSecao]);
 
 
 
@@ -749,7 +829,7 @@ function useLogicaDados() {
   const pendencias = useMemo(() => {
     const lista: string[] = [];
 
-    if (produtosPronto.current && JSON.stringify(produtos) !== produtosEnviado.current) {
+    if (produtosPronto.current && produtosMudaram(produtos, produtosEnviado.current)) {
       lista.push("Produtos");
     }
 
@@ -1550,13 +1630,13 @@ function useLogicaDados() {
     setAba("produtos");
   }
 
-  function excluirProduto(id: string) {
+  async function excluirProduto(id: string) {
     const nomeProduto = produtos.find((item) => item.id === id)?.nome;
 
     if (
-      !window.confirm(
+      !(await confirmar(
         `Excluir o produto "${nomeProduto ?? ""}"? Essa ação não pode ser desfeita.`,
-      )
+      ))
     ) {
       return;
     }
@@ -1601,18 +1681,18 @@ function useLogicaDados() {
     );
   }
 
-  function excluirCategoria(id: string) {
+  async function excluirCategoria(id: string) {
     const categoria = categorias.find((item) => item.id === id);
     const usados = produtos.filter((item) => item.categoriaId === id).length;
 
     if (
-      !window.confirm(
+      !(await confirmar(
         `Excluir a categoria "${categoria?.nome ?? ""}" e suas ${
           categoria?.subcategorias.length ?? 0
         } subcategoria(s)?${
           usados > 0 ? ` ${usados} produto(s) ficarão sem categoria.` : ""
         }`,
-      )
+      ))
     ) {
       return;
     }
@@ -1668,12 +1748,12 @@ function useLogicaDados() {
     );
   }
 
-  function excluirSubcategoria(categoriaId: string, subId: string) {
+  async function excluirSubcategoria(categoriaId: string, subId: string) {
     const nomeSub = categorias
       .find((item) => item.id === categoriaId)
       ?.subcategorias.find((sub) => sub.id === subId)?.nome;
 
-    if (!window.confirm(`Excluir a subcategoria "${nomeSub ?? ""}"?`)) return;
+    if (!(await confirmar(`Excluir a subcategoria "${nomeSub ?? ""}"?`))) return;
 
     setCategorias((atual) =>
       atual.map((item) =>
@@ -1707,15 +1787,15 @@ function useLogicaDados() {
     setNovoAtributo("");
   }
 
-  function excluirAtributo(id: string) {
+  async function excluirAtributo(id: string) {
     if (atributosBase.some((item) => item.id === id)) return;
 
     const nomeAtributo = atributos.find((item) => item.id === id)?.nome;
 
     if (
-      !window.confirm(
+      !(await confirmar(
         `Excluir o atributo "${nomeAtributo ?? ""}" e todas as opções dele?`,
-      )
+      ))
     ) {
       return;
     }
@@ -1844,13 +1924,13 @@ function useLogicaDados() {
     setFornecedorForm({ ...criarFornecedorVazio(), ...item });
   }
 
-  function excluirFornecedor(id: string) {
+  async function excluirFornecedor(id: string) {
     const nomeForn = fornecedores.find((item) => item.id === id)?.nome;
 
     if (
-      !window.confirm(
+      !(await confirmar(
         `Excluir o fornecedor "${nomeForn ?? ""}"? Os produtos dele ficarão sem fornecedor.`,
-      )
+      ))
     ) {
       return;
     }
@@ -2064,7 +2144,7 @@ function useLogicaDados() {
 
     const leitor = new FileReader();
 
-    leitor.onload = () => {
+    leitor.onload = async () => {
       try {
         const dados = JSON.parse(String(leitor.result));
 
@@ -2077,9 +2157,9 @@ function useLogicaDados() {
         }
 
         if (
-          !window.confirm(
+          !(await confirmar(
             "Importar este backup vai substituir todos os dados atuais. Continuar?",
-          )
+          ))
         ) {
           return;
         }
@@ -2105,11 +2185,11 @@ function useLogicaDados() {
     leitor.readAsText(arquivo);
   }
 
-  function apagarDados() {
+  async function apagarDados() {
     if (
-      !window.confirm(
+      !(await confirmar(
         "Apagar produtos, vendas, cupons e fornecedores? Esta ação não pode ser desfeita. Exporte um backup antes.",
-      )
+      ))
     ) {
       return;
     }
@@ -2385,9 +2465,9 @@ function useLogicaDados() {
 
   async function excluirCupom(cupomId: string) {
     if (
-      !window.confirm(
+      !(await confirmar(
         "Cancelar este cupom? Os itens voltam ao estoque e a venda sai do dashboard.",
-      )
+      ))
     ) {
       return;
     }
@@ -2410,7 +2490,7 @@ function useLogicaDados() {
 
       await recarregarProdutosDoServidor();
     } catch (erro) {
-      window.alert(
+      void avisar(
         `Não foi possível cancelar o cupom: ${
           erro instanceof Error ? erro.message : "erro desconhecido"
         }`,

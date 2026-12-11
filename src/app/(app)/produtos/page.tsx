@@ -18,6 +18,7 @@ import {
 } from "../../lib/dominio";
 import { Campo, Caixa, Miniatura, ImagemUpload, Card, EditorOpcoes } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
+import InsumosDoProduto from "../../components/InsumosDoProduto";
 import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
 import { useDados } from "../../dados/DadosProvider";
 
@@ -276,6 +277,10 @@ export default function PaginaProdutos() {
                     className={classeInput}
                   />
                 </Campo>
+              </div>
+
+              <div className="mt-5">
+                <InsumosDoProduto />
               </div>
 
               <div className="mt-5">

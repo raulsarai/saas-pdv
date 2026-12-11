@@ -24,6 +24,11 @@ const vinculoFornecedorSchema = z.object({
   ativo: z.boolean().default(true),
 });
 
+const consumoInsumoSchema = z.object({
+  insumoId: z.string().uuid(),
+  quantidade: z.number().min(0).max(1_000_000),
+});
+
 const produtoSchema = z.object({
   id: z.string().uuid(),
   nome: z.string().trim().min(1, 'Informe o nome do produto.').max(160),
@@ -32,6 +37,7 @@ const produtoSchema = z.object({
   subcategoriaId: idOpcional,
   fornecedorId: idOpcional,
   fornecedores: z.array(vinculoFornecedorSchema).max(20).optional(),
+  insumos: z.array(consumoInsumoSchema).max(50).optional(),
   camposAtivos: z.record(z.string(), z.boolean()).default({}),
   tipoCompra: z.enum(['unitario', 'atacado']),
   valorTotalCompra: dinheiro,
@@ -69,6 +75,19 @@ export const productsSchema = z
         }
 
         fornecedoresDoProduto.add(vinculo.fornecedorId);
+      }
+
+      const insumosDoProduto = new Set<string>();
+
+      for (const consumo of produto.insumos ?? []) {
+        if (insumosDoProduto.has(consumo.insumoId)) {
+          contexto.addIssue({
+            code: 'custom',
+            message: `Insumo repetido no produto ${produto.nome}`,
+          });
+        }
+
+        insumosDoProduto.add(consumo.insumoId);
       }
 
       for (const variacao of produto.variacoes) {
@@ -112,6 +131,12 @@ type SupplierLinkRow = {
   sort_order: number;
 };
 
+type MaterialLinkRow = {
+  material_id: string;
+  quantity: number;
+  sort_order: number;
+};
+
 type ProductRow = {
   id: string;
   name: string;
@@ -134,13 +159,15 @@ type ProductRow = {
   created_at: string;
   product_variants: VariantRow[] | null;
   product_suppliers: SupplierLinkRow[] | null;
+  supplies_cost: number;
+  product_materials: MaterialLinkRow[] | null;
 };
 
 export async function getProducts(ctx: AuthContext) {
   const { data, error } = await ctx.supabase
     .from('products')
     .select(
-      'id, name, image_url, category_id, subcategory_id, supplier_id, purchase_type, enabled_fields, purchase_total, freight_total, packaging_total, card_fee_pct, sales_tax_pct, fixed_cost_pct, retail_margin_pct, wholesale_margin_pct, retail_price, wholesale_price, created_at, product_variants(id, sku, attributes, stock_quantity, purchased_quantity, sort_order), product_suppliers(supplier_id, is_primary, supplier_sku, last_cost, lead_time_days, active, sort_order)'
+      'id, name, image_url, category_id, subcategory_id, supplier_id, purchase_type, enabled_fields, purchase_total, freight_total, packaging_total, card_fee_pct, sales_tax_pct, fixed_cost_pct, retail_margin_pct, wholesale_margin_pct, retail_price, wholesale_price, created_at, product_variants(id, sku, attributes, stock_quantity, purchased_quantity, sort_order), product_suppliers(supplier_id, is_primary, supplier_sku, last_cost, lead_time_days, active, sort_order), supplies_cost, product_materials(material_id, quantity, sort_order)'
     )
     .eq('tenant_id', ctx.tenantId)
     .order('sort_order', { ascending: true })
@@ -174,6 +201,13 @@ export async function getProducts(ctx: AuthContext) {
         prazoDias: vinculo.lead_time_days,
         ativo: vinculo.active,
       })),
+    insumos: [...(item.product_materials ?? [])]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((consumo) => ({
+        insumoId: consumo.material_id,
+        quantidade: Number(consumo.quantity),
+      })),
+    custoInsumos: valor(item.supplies_cost),
     camposAtivos: item.enabled_fields ?? {},
     tipoCompra: item.purchase_type,
     valorTotalCompra: valor(item.purchase_total),

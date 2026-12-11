@@ -450,6 +450,8 @@ function useLogicaDados() {
         await Promise.allSettled([
           catalogoFila.current,
           fornecedoresFila.current,
+          (window as unknown as { __insumosFila?: Promise<void> }).__insumosFila ??
+            Promise.resolve(),
         ]);
 
         try {

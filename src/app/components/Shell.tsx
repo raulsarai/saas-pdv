@@ -158,9 +158,16 @@ export default function Shell({ children }: { children: ReactNode }) {
                   nome={config.empresa.nome || "L"}
                   className="h-9 w-9 rounded-xl"
                 />
-                <span className="truncate text-base font-bold md:text-lg">
-                  {config.empresa.nome || "Minha empresa"}
-                </span>
+                <div className="min-w-0">
+                  <span className="block truncate text-base font-bold leading-tight md:text-lg">
+                    {config.empresa.nome || "Minha empresa"}
+                  </span>
+                  {config.empresa.slogan ? (
+                    <span className="block truncate text-xs leading-tight text-white/80">
+                      {config.empresa.slogan}
+                    </span>
+                  ) : null}
+                </div>
               </Link>
 
               <nav

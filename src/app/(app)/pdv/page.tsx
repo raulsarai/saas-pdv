@@ -64,6 +64,9 @@ export default function PaginaPdv() {
   const modalidade = itemPdv.modalidade;
   const produtoModal = produtoVariacao;
   const totalUnidades = carrinho.reduce((soma, item) => soma + item.quantidade, 0);
+  const subcategoriasComProdutos = new Set(
+    produtos.map((item) => item.subcategoriaId).filter(Boolean),
+  );
 
   useEffect(() => {
     function aoTeclar(evento: KeyboardEvent) {
@@ -327,11 +330,21 @@ export default function PaginaPdv() {
                   <button
                     key={sub.id}
                     type="button"
+                    disabled={
+                      !subcategoriasComProdutos.has(sub.id) && filtroSub !== sub.id
+                    }
+                    title={
+                      subcategoriasComProdutos.has(sub.id)
+                        ? undefined
+                        : "Nenhum produto cadastrado nesta subcategoria"
+                    }
                     onClick={() => setFiltroSub(filtroSub === sub.id ? "" : sub.id)}
                     className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs font-medium transition ${
                       filtroSub === sub.id
                         ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-800"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                        : subcategoriasComProdutos.has(sub.id)
+                          ? "border-slate-200 text-slate-600 hover:bg-slate-50"
+                          : "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400 opacity-50"
                     }`}
                   >
                     <Miniatura

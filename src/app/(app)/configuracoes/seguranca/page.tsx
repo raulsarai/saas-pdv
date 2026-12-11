@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/app/lib/supabaseBrowser";
-import { confirmar } from "../../../lib/dialogo";
+import { confirmar as confirmarDialogo } from "../../../lib/dialogo";
 
 type Fator = {
   id: string;
@@ -100,7 +100,7 @@ export default function SegurancaPage() {
   }
 
   async function desativar(id: string) {
-    if (!(await confirmar("Desativar a verificação em duas etapas?"))) return;
+    if (!(await confirmarDialogo("Desativar a verificação em duas etapas?"))) return;
 
     const { error } = await supabaseBrowser.auth.mfa.unenroll({ factorId: id });
 

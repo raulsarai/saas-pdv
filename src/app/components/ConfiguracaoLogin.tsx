@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { TelaLogin } from "./GuardaLogin";
 import { temaDeConfig, encerrarSessao } from "../lib/autenticacao";
 import { ConfigLogin, configLoginPadrao, carregarConfigLogin, salvarConfigLogin } from "../lib/configLogin";
-import { confirmar } from "../lib/dialogo";
+import { confirmar as confirmarDialogo } from "../lib/dialogo";
 
 type ConfigTema = Parameters<typeof temaDeConfig>[0];
 
@@ -388,7 +388,7 @@ export default function ConfiguracaoLogin({
             <button
               type="button"
               onClick={async () => {
-                if ((await confirmar("Restaurar todas as opções da tela de login?"))) {
+                if ((await confirmarDialogo("Restaurar todas as opções da tela de login?"))) {
                   setLogin(configLoginPadrao);
                 }
               }}
@@ -399,7 +399,7 @@ export default function ConfiguracaoLogin({
             <button
               type="button"
               onClick={async () => {
-                if ((await confirmar("Sair agora para ver a tela de login real?"))) {
+                if ((await confirmarDialogo("Sair agora para ver a tela de login real?"))) {
                   encerrarSessao();
                   window.location.reload();
                 }

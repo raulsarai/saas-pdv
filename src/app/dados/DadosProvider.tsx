@@ -55,7 +55,7 @@ import {
 import { Campo } from "../components/ui";
 import { assinaturaCanonica, produtosMudaram } from "../lib/assinatura";
 import { configLoginPadrao } from "../lib/configLogin";
-import { confirmar, avisar } from "../lib/dialogo";
+import { confirmar as confirmarDialogo, avisar as avisarDialogo } from "../lib/dialogo";
 
 export type Aba =
   | "produtos"
@@ -1634,7 +1634,7 @@ function useLogicaDados() {
     const nomeProduto = produtos.find((item) => item.id === id)?.nome;
 
     if (
-      !(await confirmar(
+      !(await confirmarDialogo(
         `Excluir o produto "${nomeProduto ?? ""}"? Essa ação não pode ser desfeita.`,
       ))
     ) {
@@ -1686,7 +1686,7 @@ function useLogicaDados() {
     const usados = produtos.filter((item) => item.categoriaId === id).length;
 
     if (
-      !(await confirmar(
+      !(await confirmarDialogo(
         `Excluir a categoria "${categoria?.nome ?? ""}" e suas ${
           categoria?.subcategorias.length ?? 0
         } subcategoria(s)?${
@@ -1753,7 +1753,7 @@ function useLogicaDados() {
       .find((item) => item.id === categoriaId)
       ?.subcategorias.find((sub) => sub.id === subId)?.nome;
 
-    if (!(await confirmar(`Excluir a subcategoria "${nomeSub ?? ""}"?`))) return;
+    if (!(await confirmarDialogo(`Excluir a subcategoria "${nomeSub ?? ""}"?`))) return;
 
     setCategorias((atual) =>
       atual.map((item) =>
@@ -1793,7 +1793,7 @@ function useLogicaDados() {
     const nomeAtributo = atributos.find((item) => item.id === id)?.nome;
 
     if (
-      !(await confirmar(
+      !(await confirmarDialogo(
         `Excluir o atributo "${nomeAtributo ?? ""}" e todas as opções dele?`,
       ))
     ) {
@@ -1928,7 +1928,7 @@ function useLogicaDados() {
     const nomeForn = fornecedores.find((item) => item.id === id)?.nome;
 
     if (
-      !(await confirmar(
+      !(await confirmarDialogo(
         `Excluir o fornecedor "${nomeForn ?? ""}"? Os produtos dele ficarão sem fornecedor.`,
       ))
     ) {
@@ -2157,7 +2157,7 @@ function useLogicaDados() {
         }
 
         if (
-          !(await confirmar(
+          !(await confirmarDialogo(
             "Importar este backup vai substituir todos os dados atuais. Continuar?",
           ))
         ) {
@@ -2187,7 +2187,7 @@ function useLogicaDados() {
 
   async function apagarDados() {
     if (
-      !(await confirmar(
+      !(await confirmarDialogo(
         "Apagar produtos, vendas, cupons e fornecedores? Esta ação não pode ser desfeita. Exporte um backup antes.",
       ))
     ) {
@@ -2465,7 +2465,7 @@ function useLogicaDados() {
 
   async function excluirCupom(cupomId: string) {
     if (
-      !(await confirmar(
+      !(await confirmarDialogo(
         "Cancelar este cupom? Os itens voltam ao estoque e a venda sai do dashboard.",
       ))
     ) {
@@ -2490,7 +2490,7 @@ function useLogicaDados() {
 
       await recarregarProdutosDoServidor();
     } catch (erro) {
-      void avisar(
+      void avisarDialogo(
         `Não foi possível cancelar o cupom: ${
           erro instanceof Error ? erro.message : "erro desconhecido"
         }`,

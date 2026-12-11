@@ -5,7 +5,7 @@ import { Campo, Card } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
 import { brl, classeInput, gerarId, hojeLocal } from "../../lib/dominio";
-import { confirmar } from "../../lib/dialogo";
+import { confirmar as confirmarDialogo } from "../../lib/dialogo";
 
 type Escopo = "default" | "seller" | "category" | "product";
 
@@ -184,7 +184,7 @@ export default function PaginaComissoes() {
   }
 
   async function pagar(vendedorId: string) {
-    if (!(await confirmar(`Pagar as comissões de ${nomeVendedor(vendedorId)} até ${ate}?`))) return;
+    if (!(await confirmarDialogo(`Pagar as comissões de ${nomeVendedor(vendedorId)} até ${ate}?`))) return;
 
     setOcupado(true);
     setErro("");

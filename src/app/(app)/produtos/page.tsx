@@ -21,6 +21,7 @@ import CampoNumero from "../../components/CampoNumero";
 import InsumosDoProduto from "../../components/InsumosDoProduto";
 import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
 import KitDoProduto from "../../components/KitDoProduto";
+import CampoSku from "../../components/CampoSku";
 import { useDados } from "../../dados/DadosProvider";
 
 export default function PaginaProdutos() {
@@ -323,16 +324,13 @@ export default function PaginaProdutos() {
                           className="border-b border-slate-100"
                         >
                           <td className="py-2 pr-2">
-                            <input
-                              value={variacao.sku}
-                              disabled={!ativo("sku")}
-                              onChange={(evento) =>
-                                atualizarVariacao(variacao.id, {
-                                  sku: evento.target.value,
-                                })
+                            <CampoSku
+                              variacaoId={variacao.id}
+                              valor={variacao.sku}
+                              desabilitado={!ativo("sku")}
+                              aoAlterar={(sku) =>
+                                atualizarVariacao(variacao.id, { sku })
                               }
-                              className={`${classeInput} w-28`}
-                              placeholder="SKU"
                             />
                           </td>
                           {todosAtributos.map((atributo) => (

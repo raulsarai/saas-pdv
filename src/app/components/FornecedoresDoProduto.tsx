@@ -1,13 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { Campo, Miniatura } from "./ui";
 import CampoNumero from "./CampoNumero";
+import NovoFornecedorRapido from "./NovoFornecedorRapido";
 import { useDados } from "../dados/DadosProvider";
 import { classeInput, vinculosDoProduto } from "../lib/dominio";
 import type { VinculoFornecedor } from "../lib/dominio";
 
 export default function FornecedoresDoProduto() {
   const { produto, setProduto, fornecedores, ativo } = useDados();
+  const [modal, setModal] = useState<{ editarId: string | null } | null>(null);
 
   const desabilitado = !ativo("fornecedor");
   const vinculos = vinculosDoProduto(produto);
@@ -111,6 +114,17 @@ export default function FornecedoresDoProduto() {
                 Principal
               </label>
 
+              {fornecedor ? (
+                <button
+                  type="button"
+                  disabled={desabilitado}
+                  onClick={() => setModal({ editarId: fornecedor.id })}
+                  className="rounded-lg bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Completar cadastro
+                </button>
+              ) : null}
+
               <button
                 type="button"
                 disabled={desabilitado}
@@ -178,28 +192,46 @@ export default function FornecedoresDoProduto() {
         );
       })}
 
-      <select
-        value=""
-        disabled={desabilitado || disponiveis.length === 0}
-        onChange={(evento) => {
-          if (evento.target.value) adicionar(evento.target.value);
-        }}
-        className={classeInput}
-      >
-        <option value="">
-          {fornecedores.length === 0
-            ? "Cadastre na aba Fornecedores"
-            : disponiveis.length === 0
-              ? "Todos os fornecedores já foram adicionados"
-              : "+ Adicionar fornecedor"}
-        </option>
-        {disponiveis.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.nome}
-            {item.codigo ? ` • ${item.codigo}` : ""}
+      <div className="flex flex-wrap gap-2">
+        <select
+          value=""
+          disabled={desabilitado || disponiveis.length === 0}
+          onChange={(evento) => {
+            if (evento.target.value) adicionar(evento.target.value);
+          }}
+          className={`${classeInput} min-w-0 flex-1`}
+        >
+          <option value="">
+            {fornecedores.length === 0
+              ? "Nenhum fornecedor cadastrado ainda"
+              : disponiveis.length === 0
+                ? "Todos os fornecedores já foram adicionados"
+                : "+ Adicionar fornecedor"}
           </option>
-        ))}
-      </select>
+          {disponiveis.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+              {item.codigo ? ` • ${item.codigo}` : ""}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          disabled={desabilitado}
+          onClick={() => setModal({ editarId: null })}
+          className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          + Novo fornecedor
+        </button>
+      </div>
+
+      {modal ? (
+        <NovoFornecedorRapido
+          editarId={modal.editarId}
+          aoFechar={() => setModal(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -4,7 +4,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import {
-  ACESSO_TESTE,
   autenticar,
   carregarSessaoAsync,
   carregarTemaLogin,
@@ -505,24 +504,6 @@ export function TelaLogin({
           ) : null}
         </div>
 
-        {login.mostrarAcessoTeste ? (
-          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-            <p className="font-semibold">Acesso de teste</p>
-            <p className="mt-1">E-mail: {ACESSO_TESTE.email}</p>
-            <p>Senha: {ACESSO_TESTE.senha}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail(ACESSO_TESTE.email);
-                setSenha(ACESSO_TESTE.senha);
-                setErro("");
-              }}
-              className="mt-2 rounded-lg bg-amber-100 px-3 py-1 font-semibold hover:bg-amber-200"
-            >
-              Preencher automaticamente
-            </button>
-          </div>
-        ) : null}
       </form>
     );
   }

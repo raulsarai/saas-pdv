@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Campo } from "./ui";
+import SelectBusca from "./SelectBusca";
 import CampoNumero from "./CampoNumero";
 import InsumosDoProduto from "./InsumosDoProduto";
 import { useDados } from "../dados/DadosProvider";
@@ -164,25 +165,22 @@ export default function KitDoProduto() {
             })}
           </div>
 
-          <select
-            value=""
-            disabled={disponiveis.length === 0}
-            onChange={(evento) => {
-              if (evento.target.value) {
-                aplicar([...kit, { varianteId: evento.target.value, quantidade: 1 }]);
-              }
-            }}
-            className={`${classeInput} mt-3 w-full`}
-          >
-            <option value="">
-              {opcoes.length === 0 ? "Cadastre produtos para montar o kit" : "+ Adicionar componente"}
-            </option>
-            {disponiveis.map((opcao) => (
-              <option key={opcao.varianteId} value={opcao.varianteId}>
-                {opcao.rotulo} (estoque {opcao.estoque})
-              </option>
-            ))}
-          </select>
+          <SelectBusca
+            acao
+            valor=""
+            className="mt-3 w-full"
+            desabilitado={disponiveis.length === 0}
+            aoAlterar={(valor) => aplicar([...kit, { varianteId: valor, quantidade: 1 }])}
+            placeholder={
+              opcoes.length === 0
+                ? "Cadastre produtos para montar o kit"
+                : "+ Adicionar componente"
+            }
+            opcoes={disponiveis.map((opcao) => ({
+              valor: opcao.varianteId,
+              rotulo: opcao.rotulo + " (estoque " + opcao.estoque + ")",
+            }))}
+          />
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-amber-200 bg-white p-3">

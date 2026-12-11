@@ -1,6 +1,7 @@
 "use client";
 
 import { Campo } from "./ui";
+import SelectBusca from "./SelectBusca";
 import CampoNumero from "./CampoNumero";
 import { useDados } from "../dados/DadosProvider";
 import { useInsumos } from "../dados/InsumosProvider";
@@ -106,29 +107,27 @@ export default function InsumosDoProduto() {
         })}
       </div>
 
-      <select
-        value=""
-        disabled={disponiveis.length === 0}
-        onChange={(evento) => {
-          if (evento.target.value) adicionar(evento.target.value);
-        }}
-        className={`${classeInput} mt-3 w-full`}
-      >
-        <option value="">
-          {!carregado
+      <SelectBusca
+        acao
+        valor=""
+        className="mt-3 w-full"
+        desabilitado={disponiveis.length === 0}
+        aoAlterar={(valor) => adicionar(valor)}
+        placeholder={
+          !carregado
             ? "Carregando insumos..."
             : insumos.length === 0
               ? "Cadastre na aba Insumos"
               : disponiveis.length === 0
                 ? "Todos os insumos já foram adicionados"
-                : "+ Adicionar insumo"}
-        </option>
-        {disponiveis.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.nome} • {moeda(custoUnitarioInsumo(item))}/{item.unidade}
-          </option>
-        ))}
-      </select>
+                : "+ Adicionar insumo"
+        }
+        opcoes={disponiveis.map((item) => ({
+          valor: item.id,
+          rotulo:
+            item.nome + " • " + moeda(custoUnitarioInsumo(item)) + "/" + item.unidade,
+        }))}
+      />
 
       <p className="mt-3 text-sm font-medium text-sky-800">
         Insumos por unidade: <span className="font-bold">{brl.format(total)}</span>

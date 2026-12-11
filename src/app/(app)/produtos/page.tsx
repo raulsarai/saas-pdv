@@ -22,6 +22,7 @@ import InsumosDoProduto from "../../components/InsumosDoProduto";
 import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
 import KitDoProduto from "../../components/KitDoProduto";
 import CampoSku from "../../components/CampoSku";
+import SelectBusca from "../../components/SelectBusca";
 import { useDados } from "../../dados/DadosProvider";
 
 export default function PaginaProdutos() {
@@ -147,50 +148,36 @@ export default function PaginaProdutos() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Campo rotulo="Categoria">
-                    <select
-                      value={produto.categoriaId}
-                      disabled={!ativo("categoria")}
-                      onChange={(evento) =>
+                    <SelectBusca
+                      valor={produto.categoriaId}
+                      desabilitado={!ativo("categoria")}
+                      aoAlterar={(valor) =>
                         setProduto({
                           ...produto,
-                          categoriaId: evento.target.value,
+                          categoriaId: valor,
                           subcategoriaId: "",
                         })
                       }
-                      className={classeInput}
-                    >
-                      <option value="">Selecione</option>
-                      {categorias.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.nome}
-                        </option>
-                      ))}
-                    </select>
+                      opcoes={categorias.map((item) => ({
+                        valor: item.id,
+                        rotulo: item.nome,
+                      }))}
+                      limpavel
+                    />
                   </Campo>
 
                   <Campo rotulo="Subcategoria">
-                    <select
-                      value={produto.subcategoriaId}
-                      disabled={
-                        !ativo("categoria") || !ativo("subcategoria")
+                    <SelectBusca
+                      valor={produto.subcategoriaId}
+                      desabilitado={!ativo("categoria") || !ativo("subcategoria")}
+                      aoAlterar={(valor) =>
+                        setProduto({ ...produto, subcategoriaId: valor })
                       }
-                      onChange={(evento) =>
-                        setProduto({
-                          ...produto,
-                          subcategoriaId: evento.target.value,
-                        })
-                      }
-                      className={classeInput}
-                    >
-                      <option value="">Selecione</option>
-                      {(categoriaDoProduto?.subcategorias ?? []).map(
-                        (item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.nome}
-                          </option>
-                        ),
+                      opcoes={(categoriaDoProduto?.subcategorias ?? []).map(
+                        (item) => ({ valor: item.id, rotulo: item.nome }),
                       )}
-                    </select>
+                      limpavel
+                    />
                   </Campo>
                 </div>
 
@@ -335,39 +322,33 @@ export default function PaginaProdutos() {
                           </td>
                           {todosAtributos.map((atributo) => (
                             <td key={atributo.id} className="py-2 pr-2">
-                              <select
-                                value={variacao.valores[atributo.id] ?? ""}
-                                disabled={!ativo(atributo.id)}
-                                onChange={(evento) =>
+                              <SelectBusca
+                                className="w-32"
+                                valor={variacao.valores[atributo.id] ?? ""}
+                                desabilitado={!ativo(atributo.id)}
+                                aoAlterar={(valor) =>
                                   atualizarValorVariacao(
                                     variacao.id,
                                     atributo.id,
-                                    evento.target.value,
+                                    valor,
                                   )
                                 }
-                                className={`${classeInput} w-32`}
-                              >
-                                <option value="">
-                                  {atributo.opcoes.length === 0
+                                placeholder={
+                                  atributo.opcoes.length === 0
                                     ? "Sem opções"
-                                    : "Selecione"}
-                                </option>
-                                {atributo.opcoes.map((opcao) => (
-                                  <option key={opcao} value={opcao}>
-                                    {opcao}
-                                  </option>
-                                ))}
-                                {variacao.valores[atributo.id] &&
-                                !atributo.opcoes.includes(
-                                  variacao.valores[atributo.id],
-                                ) ? (
-                                  <option
-                                    value={variacao.valores[atributo.id]}
-                                  >
-                                    {variacao.valores[atributo.id]}
-                                  </option>
-                                ) : null}
-                              </select>
+                                    : "Selecione"
+                                }
+                                opcoes={[
+                                  ...atributo.opcoes,
+                                  ...(variacao.valores[atributo.id] &&
+                                  !atributo.opcoes.includes(
+                                    variacao.valores[atributo.id],
+                                  )
+                                    ? [variacao.valores[atributo.id]]
+                                    : []),
+                                ].map((opcao) => ({ valor: opcao, rotulo: opcao }))}
+                                limpavel
+                              />
                             </td>
                           ))}
                           <td className="py-2 pr-2">

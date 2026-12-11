@@ -1804,10 +1804,12 @@ function useLogicaDados() {
   }
 
   function adicionarOpcao(atributoId: string) {
+    // opções em lote: separa por vírgula, ponto e vírgula ou quebra de linha
     const novas = (novaOpcao[atributoId] ?? "")
-      .split(/[,;]/)
+      .split(/[,;\n]/)
       .map((item) => item.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .map((item) => item.charAt(0).toUpperCase() + item.slice(1));
 
     if (novas.length === 0) return;
 
@@ -1815,9 +1817,7 @@ function useLogicaDados() {
       atual.map((item) => {
         if (item.id !== atributoId) return item;
 
-        const existentes = new Set(
-          item.opcoes.map((opcao) => opcao.toLowerCase()),
-        );
+        const existentes = new Set(item.opcoes.map((opcao) => opcao.toLowerCase()));
         const unicas: string[] = [];
 
         novas.forEach((opcao) => {

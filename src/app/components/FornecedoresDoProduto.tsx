@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Campo, Miniatura } from "./ui";
+import SelectBusca from "./SelectBusca";
 import CampoNumero from "./CampoNumero";
 import NovoFornecedorRapido from "./NovoFornecedorRapido";
 import { useDados } from "../dados/DadosProvider";
@@ -193,28 +194,24 @@ export default function FornecedoresDoProduto() {
       })}
 
       <div className="flex flex-wrap gap-2">
-        <select
-          value=""
-          disabled={desabilitado || disponiveis.length === 0}
-          onChange={(evento) => {
-            if (evento.target.value) adicionar(evento.target.value);
-          }}
-          className={`${classeInput} min-w-0 flex-1`}
-        >
-          <option value="">
-            {fornecedores.length === 0
-              ? "Nenhum fornecedor cadastrado ainda"
+        <SelectBusca
+          acao
+          valor=""
+          className="w-full min-w-0 flex-1"
+          desabilitado={desabilitado || disponiveis.length === 0}
+          aoAlterar={(valor) => adicionar(valor)}
+          placeholder={
+            fornecedores.length === 0
+              ? "Nenhum fornecedor cadastrado"
               : disponiveis.length === 0
                 ? "Todos os fornecedores já foram adicionados"
-                : "+ Adicionar fornecedor"}
-          </option>
-          {disponiveis.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.nome}
-              {item.codigo ? ` • ${item.codigo}` : ""}
-            </option>
-          ))}
-        </select>
+                : "+ Adicionar fornecedor"
+          }
+          opcoes={disponiveis.map((item) => ({
+            valor: item.id,
+            rotulo: item.nome + (item.codigo ? " • " + item.codigo : ""),
+          }))}
+        />
 
         <button
           type="button"

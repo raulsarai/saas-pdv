@@ -20,6 +20,7 @@ import { Campo, Caixa, Miniatura, ImagemUpload, Card, EditorOpcoes } from "../..
 import CampoNumero from "../../components/CampoNumero";
 import InsumosDoProduto from "../../components/InsumosDoProduto";
 import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
+import KitDoProduto from "../../components/KitDoProduto";
 import { useDados } from "../../dados/DadosProvider";
 
 export default function PaginaProdutos() {
@@ -194,6 +195,8 @@ export default function PaginaProdutos() {
 
                 <FornecedoresDoProduto />
 
+                <KitDoProduto />
+
                 <div>
                   <p className="mb-2 text-sm font-medium text-slate-700">
                     Imagem do produto
@@ -231,6 +234,7 @@ export default function PaginaProdutos() {
               </div>
             </div>
 
+            {!produto.ehKit ? (
             <div className="rounded-3xl border-l-4 border-sky-500 bg-white p-6 shadow-sm">
               <div className="flex items-center gap-3">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-sky-700">
@@ -467,6 +471,8 @@ export default function PaginaProdutos() {
                 </div>
               </div>
             </div>
+
+            ) : null}
 
             <div className="rounded-3xl border-l-4 border-fuchsia-500 bg-white p-6 shadow-sm">
               <div className="flex items-center gap-3">

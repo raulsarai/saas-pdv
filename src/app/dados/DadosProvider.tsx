@@ -1227,6 +1227,8 @@ function useLogicaDados() {
     }[] = [];
 
     produtos.forEach((item) => {
+      if (item.ehKit) return;
+
       const custo = calcularCustoUnitario(item);
 
       item.variacoes.forEach((variacao) => {

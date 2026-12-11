@@ -18,6 +18,7 @@ const itensMenu = [
   { href: "/insumos", label: "Insumos" },
   { href: "/clientes", label: "Clientes" },
   { href: "/relatorios", label: "Relatórios" },
+  { href: "/comissoes", label: "Comissões" },
 ];
 
 const itensAdministracao = [

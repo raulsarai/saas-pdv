@@ -1369,7 +1369,10 @@ function useLogicaDados() {
         }
 
         if (chave === "subcategoria") proximo.subcategoriaId = "";
-        if (chave === "fornecedor") proximo.fornecedorId = "";
+        if (chave === "fornecedor") {
+        proximo.fornecedorId = "";
+        proximo.fornecedores = [];
+      }
         if (chave === "imagem") proximo.imagem = "";
 
         if (chave === "sku") {

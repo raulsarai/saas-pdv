@@ -18,6 +18,7 @@ import {
 } from "../../lib/dominio";
 import { Campo, Caixa, Miniatura, ImagemUpload, Card, EditorOpcoes } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
+import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
 import { useDados } from "../../dados/DadosProvider";
 
 export default function PaginaProdutos() {
@@ -190,52 +191,7 @@ export default function PaginaProdutos() {
                   </Campo>
                 </div>
 
-                <Campo rotulo="Fornecedor">
-                  <select
-                    value={produto.fornecedorId ?? ""}
-                    disabled={!ativo("fornecedor")}
-                    onChange={(evento) =>
-                      setProduto({
-                        ...produto,
-                        fornecedorId: evento.target.value,
-                      })
-                    }
-                    className={classeInput}
-                  >
-                    <option value="">
-                      {fornecedores.length === 0
-                        ? "Cadastre na aba Fornecedores"
-                        : "Selecione"}
-                    </option>
-                    {fornecedores.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.nome}
-                        {item.codigo ? ` • ${item.codigo}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </Campo>
-
-                {fornecedorDoProduto && ativo("fornecedor") ? (
-                  <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                    <Miniatura
-                      src={fornecedorDoProduto.imagem}
-                      nome={fornecedorDoProduto.nome}
-                      className="h-12 w-12"
-                    />
-                    <div className="min-w-0 text-xs text-slate-600">
-                      <p className="truncate text-sm font-semibold text-slate-800">
-                        {fornecedorDoProduto.nome}
-                      </p>
-                      <p>
-                        SKU {fornecedorDoProduto.codigo || "—"}
-                        {fornecedorDoProduto.telefone
-                          ? ` • ${fornecedorDoProduto.telefone}`
-                          : ""}
-                      </p>
-                    </div>
-                  </div>
-                ) : null}
+                <FornecedoresDoProduto />
 
                 <div>
                   <p className="mb-2 text-sm font-medium text-slate-700">

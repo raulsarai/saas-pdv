@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { TelaLogin } from "./GuardaLogin";
 import { temaDeConfig, encerrarSessao } from "../lib/autenticacao";
 import { ConfigLogin, configLoginPadrao, carregarConfigLogin, salvarConfigLogin } from "../lib/configLogin";
+import { confirmar as confirmarDialogo } from "../lib/dialogo";
 
 type ConfigTema = Parameters<typeof temaDeConfig>[0];
 
@@ -386,8 +387,8 @@ export default function ConfiguracaoLogin({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm("Restaurar todas as opções da tela de login?")) {
+              onClick={async () => {
+                if ((await confirmarDialogo("Restaurar todas as opções da tela de login?"))) {
                   setLogin(configLoginPadrao);
                 }
               }}
@@ -397,8 +398,8 @@ export default function ConfiguracaoLogin({
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm("Sair agora para ver a tela de login real?")) {
+              onClick={async () => {
+                if ((await confirmarDialogo("Sair agora para ver a tela de login real?"))) {
                   encerrarSessao();
                   window.location.reload();
                 }

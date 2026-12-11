@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { confirmar as confirmarDialogo } from "../../../lib/dialogo";
 
 type Papel = "owner" | "manager" | "cashier";
 
@@ -84,7 +85,7 @@ export default function EquipePage() {
   }
 
   async function remover(userId: string, emailMembro: string) {
-    if (!window.confirm(`Remover ${emailMembro} da equipe?`)) return;
+    if (!(await confirmarDialogo(`Remover ${emailMembro} da equipe?`))) return;
 
     setErro("");
     setAviso("");

@@ -639,7 +639,19 @@ export function TelaLogin({
       style={{ ...estilo, ...fundoPagina }}
       className={`w-full overflow-hidden bg-slate-100 ${alturaClasse}`}
     >
-      {compacto ? (
+      {compacto && comImagem ? (
+        <div
+          style={estiloPainel}
+          className={"relative flex flex-col overflow-hidden " + alturaClasse}
+        >
+          {camadasFundo}
+          <div className="relative flex flex-1 flex-col items-center justify-center gap-6 p-6">
+            {ocultarPainel ? null : renderMarca(false)}
+            {renderFormulario()}
+            {rodape}
+          </div>
+        </div>
+      ) : compacto ? (
         <div className={`flex flex-col ${alturaClasse}`}>
           {ocultarPainel ? null : painel}
           <div className="flex-1">{colunaFormulario}</div>

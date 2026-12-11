@@ -1675,6 +1675,52 @@ function useLogicaDados() {
     setNovaCategoria({ nome: "", imagem: "" });
   }
 
+  function renomearCategoria(id: string, nome: string) {
+    const limpo = nome.trim();
+
+    if (!limpo) return "Informe o nome da categoria.";
+
+    const repetida = categorias.some(
+      (item) => item.id !== id && item.nome.trim().toLowerCase() === limpo.toLowerCase(),
+    );
+
+    if (repetida) return "Já existe uma categoria com este nome.";
+
+    setCategorias((atual) =>
+      atual.map((item) => (item.id === id ? { ...item, nome: limpo } : item)),
+    );
+
+    return "";
+  }
+
+  function renomearSubcategoria(categoriaId: string, subId: string, nome: string) {
+    const limpo = nome.trim();
+
+    if (!limpo) return "Informe o nome da subcategoria.";
+
+    const categoria = categorias.find((item) => item.id === categoriaId);
+    const repetida = (categoria?.subcategorias ?? []).some(
+      (sub) => sub.id !== subId && sub.nome.trim().toLowerCase() === limpo.toLowerCase(),
+    );
+
+    if (repetida) return "Já existe uma subcategoria com este nome nesta categoria.";
+
+    setCategorias((atual) =>
+      atual.map((item) =>
+        item.id === categoriaId
+          ? {
+              ...item,
+              subcategorias: item.subcategorias.map((sub) =>
+                sub.id === subId ? { ...sub, nome: limpo } : sub,
+              ),
+            }
+          : item,
+      ),
+    );
+
+    return "";
+  }
+
   function alterarImagemCategoria(id: string, imagem: string) {
     setCategorias((atual) =>
       atual.map((item) => (item.id === id ? { ...item, imagem } : item)),
@@ -2710,6 +2756,8 @@ function useLogicaDados() {
     aplicarPrecoSugerido,
     adicionarCategoria,
     alterarImagemCategoria,
+    renomearCategoria,
+    renomearSubcategoria,
     excluirCategoria,
     adicionarSubcategoria,
     alterarImagemSubcategoria,

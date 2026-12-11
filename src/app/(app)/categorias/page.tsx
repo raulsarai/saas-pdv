@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import {
   atributosBase,
   classeInput,
 } from "../../lib/dominio";
 import { Campo, ImagemUpload, BotaoExcluir, EditorOpcoes, ListaRolavel } from "../../components/ui";
 import { useDados } from "../../dados/DadosProvider";
+import { confirmar } from "../../lib/dialogo";
 
 export default function PaginaCategorias() {
   const {
@@ -32,6 +34,72 @@ export default function PaginaCategorias() {
     adicionarOpcao,
     excluirOpcao
   } = useDados();
+
+  const [selecionadas, setSelecionadas] = useState<Record<string, string[]>>({});
+
+  function alternarSub(categoriaId: string, subId: string) {
+    setSelecionadas((atual) => {
+      const lista = atual[categoriaId] ?? [];
+
+      return {
+        ...atual,
+        [categoriaId]: lista.includes(subId)
+          ? lista.filter((id) => id !== subId)
+          : [...lista, subId],
+      };
+    });
+  }
+
+  function alternarTodas(categoriaId: string, ids: string[]) {
+    setSelecionadas((atual) => {
+      const lista = atual[categoriaId] ?? [];
+      const todas = ids.length > 0 && ids.every((id) => lista.includes(id));
+
+      return { ...atual, [categoriaId]: todas ? [] : ids };
+    });
+  }
+
+  async function excluirSelecionadas(categoriaId: string) {
+    const categoria = categorias.find((item) => item.id === categoriaId);
+
+    if (!categoria) return;
+
+    const ids = (selecionadas[categoriaId] ?? []).filter((id) =>
+      categoria.subcategorias.some((sub) => sub.id === id),
+    );
+
+    if (ids.length === 0) return;
+
+    const emUso = produtos.filter(
+      (item) => item.categoriaId === categoriaId && ids.includes(item.subcategoriaId),
+    ).length;
+
+    const nomes = categoria.subcategorias
+      .filter((sub) => ids.includes(sub.id))
+      .map((sub) => sub.nome);
+
+    const lista = nomes.length <= 4 ? nomes.join(", ") : nomes.slice(0, 4).join(", ") + " e mais " + (nomes.length - 4);
+
+    const confirmado = await confirmar({
+      titulo: ids.length === 1 ? "Excluir subcategoria?" : "Excluir " + ids.length + " subcategorias?",
+      mensagem:
+        lista +
+        (emUso > 0
+          ? "\n\n" +
+            emUso +
+            (emUso === 1 ? " produto usa" : " produtos usam") +
+            " essas subcategorias e vai ficar apenas com a categoria."
+          : "") +
+        "\n\nA exclusão só vale depois de clicar em Salvar alterações.",
+      confirmarTexto: "Excluir",
+      perigo: true,
+    });
+
+    if (!confirmado) return;
+
+    ids.forEach((id) => excluirSubcategoria(categoriaId, id));
+    setSelecionadas((atual) => ({ ...atual, [categoriaId]: [] }));
+  }
 
   return (
       <section className="space-y-6">
@@ -83,8 +151,9 @@ export default function PaginaCategorias() {
               </h2>
               <p className="mt-1 text-xs text-slate-500">
                 Crie o atributo e cadastre as opções dele. Exemplo: Cor com
-                Amarelo, Azul e Vermelho. Depois ative o atributo no produto
-                e escolha a opção em cada variação.
+                Amarelo, Azul e Vermelho. Para adicionar várias de uma vez,
+                separe por vírgula: Lilás, Vermelho, Rosa. Depois ative o
+                atributo no produto e escolha a opção em cada variação.
               </p>
 
               <ListaRolavel>
@@ -157,6 +226,13 @@ export default function PaginaCategorias() {
               imagem: "",
             };
 
+            const idsSubs = categoria.subcategorias.map((sub) => sub.id);
+            const marcadas = (selecionadas[categoria.id] ?? []).filter((id) =>
+              idsSubs.includes(id),
+            );
+            const todasMarcadas =
+              idsSubs.length > 0 && marcadas.length === idsSubs.length;
+
             return (
               <div
                 key={categoria.id}
@@ -184,47 +260,114 @@ export default function PaginaCategorias() {
                 </div>
 
                 <div className="mt-5">
-                  <p className="text-sm font-semibold text-slate-700">
-                    Subcategorias
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-700">
+                      Subcategorias
+                    </p>
+
+                    {idsSubs.length > 1 ? (
+                      <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={todasMarcadas}
+                          onChange={() => alternarTodas(categoria.id, idsSubs)}
+                          className="h-4 w-4 accent-purple-600"
+                        />
+                        Selecionar todas
+                      </label>
+                    ) : null}
+                  </div>
+
+                  {marcadas.length > 0 ? (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
+                      <span className="text-sm font-medium text-rose-800">
+                        {marcadas.length}{" "}
+                        {marcadas.length === 1 ? "selecionada" : "selecionadas"}
+                      </span>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelecionadas((atual) => ({
+                              ...atual,
+                              [categoria.id]: [],
+                            }))
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          Limpar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => excluirSelecionadas(categoria.id)}
+                          className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                        >
+                          Excluir selecionadas
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
 
                   {categoria.subcategorias.length === 0 ? (
                     <p className="mt-2 text-xs text-slate-500">
                       Nenhuma subcategoria cadastrada.
                     </p>
                   ) : (
-                    <div className="mt-3 space-y-2">
-                      {categoria.subcategorias.map((sub) => (
-                        <div
-                          key={sub.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-2"
-                        >
-                          <div className="flex items-center gap-3">
-                            <ImagemUpload
-                              valor={sub.imagem}
-                              aoAlterar={(imagem) =>
-                                alterarImagemSubcategoria(
-                                  categoria.id,
-                                  sub.id,
-                                  imagem,
-                                )
-                              }
-                              tamanho="h-12 w-12"
-                              compacto
-                            />
-                            <span className="text-sm font-medium text-slate-700">
-                              {sub.nome}
-                            </span>
-                          </div>
+                    <div
+                      className={
+                        "mt-3 space-y-2 " +
+                        (categoria.subcategorias.length > 5
+                          ? "max-h-[362px] overflow-y-auto pr-2"
+                          : "")
+                      }
+                    >
+                      {categoria.subcategorias.map((sub) => {
+                        const marcada = marcadas.includes(sub.id);
 
-                          <BotaoExcluir
-                            rotulo="Excluir subcategoria"
-                            aoClicar={() =>
-                              excluirSubcategoria(categoria.id, sub.id)
+                        return (
+                          <div
+                            key={sub.id}
+                            className={
+                              "flex items-center justify-between gap-3 rounded-xl border p-2 " +
+                              (marcada
+                                ? "border-rose-200 bg-rose-50"
+                                : "border-slate-100 bg-slate-50")
                             }
-                          />
-                        </div>
-                      ))}
+                          >
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="checkbox"
+                                checked={marcada}
+                                onChange={() => alternarSub(categoria.id, sub.id)}
+                                aria-label={"Selecionar " + sub.nome}
+                                className="h-4 w-4 shrink-0 accent-purple-600"
+                              />
+                              <ImagemUpload
+                                valor={sub.imagem}
+                                aoAlterar={(imagem) =>
+                                  alterarImagemSubcategoria(
+                                    categoria.id,
+                                    sub.id,
+                                    imagem,
+                                  )
+                                }
+                                tamanho="h-12 w-12"
+                                compacto
+                              />
+                              <span className="text-sm font-medium text-slate-700">
+                                {sub.nome}
+                              </span>
+                            </div>
+
+                            <BotaoExcluir
+                              rotulo="Excluir subcategoria"
+                              aoClicar={() =>
+                                excluirSubcategoria(categoria.id, sub.id)
+                              }
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

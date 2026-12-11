@@ -98,6 +98,10 @@ function useLogicaDados() {
   const [atributos, setAtributos] = useState<Atributo[]>(atributosBase);
   const [carregado, setCarregado] = useState(false);
   const [erroArmazenamento, setErroArmazenamento] = useState("");
+  const liberarEnvio = useRef(false);
+  const [disparoSalvar, setDisparoSalvar] = useState(0);
+  const [salvandoTudo, setSalvandoTudo] = useState(false);
+  const [tickSalvar, setTickSalvar] = useState(0);
 
   const [produto, setProduto] = useState<Produto>(() =>
     criarProdutoVazio("variacao-inicial"),
@@ -252,7 +256,7 @@ function useLogicaDados() {
   }, [carregado]);
 
   useEffect(() => {
-    if (!catalogoPronto.current) return;
+    if (!catalogoPronto.current || !liberarEnvio.current) return;
 
     const instantaneo = JSON.stringify({
       categorias,
@@ -299,7 +303,7 @@ function useLogicaDados() {
     }, 700);
 
     return () => clearTimeout(temporizador);
-  }, [categorias, atributos, catalogoVersao]);
+  }, [categorias, atributos, catalogoVersao, disparoSalvar]);
 
   // ===== Sincronização de fornecedores =====
   const fornecedoresPronto = useRef(false);
@@ -351,7 +355,7 @@ function useLogicaDados() {
   }, [carregado]);
 
   useEffect(() => {
-    if (!fornecedoresPronto.current) return;
+    if (!fornecedoresPronto.current || !liberarEnvio.current) return;
 
     const instantaneo = JSON.stringify(fornecedores);
 
@@ -385,7 +389,7 @@ function useLogicaDados() {
     }, 700);
 
     return () => clearTimeout(temporizador);
-  }, [fornecedores, fornecedoresVersao]);
+  }, [fornecedores, fornecedoresVersao, disparoSalvar]);
 
   // ===== Sincronização de produtos e variações =====
   const produtosPronto = useRef(false);
@@ -435,7 +439,7 @@ function useLogicaDados() {
   }, [carregado]);
 
   useEffect(() => {
-    if (!produtosPronto.current) return;
+    if (!produtosPronto.current || !liberarEnvio.current) return;
 
     const instantaneo = JSON.stringify(produtos);
 
@@ -474,7 +478,7 @@ function useLogicaDados() {
     }, 1200);
 
     return () => clearTimeout(temporizador);
-  }, [produtos, produtosVersao]);
+  }, [produtos, produtosVersao, disparoSalvar]);
 
     // ===== Sincronização das configurações da loja =====
   const configPronto = useRef(false);
@@ -606,7 +610,23 @@ function useLogicaDados() {
 
       produtosEnviado.current = JSON.stringify(dados.produtos);
       atualizarSnapshotEstoque(dados.produtos);
-      setProdutos(dados.produtos);
+
+      const estoqueServidor = new Map(
+        dados.produtos.flatMap((item) =>
+          item.variacoes.map((variacao) => [variacao.id, variacao.estoque] as const),
+        ),
+      );
+
+      setProdutos((atuais) =>
+        atuais.map((item) => ({
+          ...item,
+          variacoes: item.variacoes.map((variacao) =>
+            estoqueServidor.has(variacao.id)
+              ? { ...variacao, estoque: estoqueServidor.get(variacao.id) ?? variacao.estoque }
+              : variacao,
+          ),
+        })),
+      );
     } catch {
       // mantém o estoque local; será corrigido no próximo carregamento
     }
@@ -672,6 +692,8 @@ function useLogicaDados() {
       return;
     }
 
+    if (!liberarEnvio.current) return;
+
     const alteracoes = produtos.flatMap((item) =>
       item.variacoes
         .filter(
@@ -719,7 +741,87 @@ function useLogicaDados() {
     }, 900);
 
     return () => clearTimeout(temporizador);
-  }, [produtos, produtosVersao]);
+  }, [produtos, produtosVersao, disparoSalvar]);
+
+  // ===== Salvamento manual (botão Salvar alterações) =====
+  const pendencias = useMemo(() => {
+    const lista: string[] = [];
+
+    if (produtosPronto.current && JSON.stringify(produtos) !== produtosEnviado.current) {
+      lista.push("Produtos");
+    }
+
+    if (
+      catalogoPronto.current &&
+      JSON.stringify({
+        categorias,
+        atributos: atributos.map(({ id, nome, opcoes }) => ({ id, nome, opcoes })),
+      }) !== catalogoEnviado.current
+    ) {
+      lista.push("Categorias");
+    }
+
+    if (
+      fornecedoresPronto.current &&
+      JSON.stringify(fornecedores) !== fornecedoresEnviado.current
+    ) {
+      lista.push("Fornecedores");
+    }
+
+    return lista;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    produtos,
+    categorias,
+    atributos,
+    fornecedores,
+    produtosVersao,
+    catalogoVersao,
+    fornecedoresVersao,
+    tickSalvar,
+  ]);
+
+  useEffect(() => {
+    liberarEnvio.current = false;
+  }, [disparoSalvar]);
+
+  useEffect(() => {
+    function aoSalvar() {
+      setErroArmazenamento("");
+      liberarEnvio.current = true;
+      setSalvandoTudo(true);
+      setDisparoSalvar((atual) => atual + 1);
+    }
+
+    window.addEventListener("salvar-alteracoes", aoSalvar);
+
+    return () => window.removeEventListener("salvar-alteracoes", aoSalvar);
+  }, []);
+
+  useEffect(() => {
+    if (!salvandoTudo) return;
+
+    const intervalo = setInterval(() => setTickSalvar((atual) => atual + 1), 400);
+    const limite = setTimeout(() => setSalvandoTudo(false), 30000);
+
+    return () => {
+      clearInterval(intervalo);
+      clearTimeout(limite);
+    };
+  }, [salvandoTudo]);
+
+  useEffect(() => {
+    if (salvandoTudo && (pendencias.length === 0 || erroArmazenamento)) {
+      setSalvandoTudo(false);
+    }
+  }, [salvandoTudo, pendencias, erroArmazenamento]);
+
+  useEffect(() => {
+    const detalhe = { pendencias, salvando: salvandoTudo, erro: erroArmazenamento };
+
+    (window as unknown as { __salvarEstado?: unknown }).__salvarEstado = detalhe;
+    window.dispatchEvent(new CustomEvent("salvar-estado", { detail: detalhe }));
+  }, [pendencias, salvandoTudo, erroArmazenamento]);
 
   const varejoAtivo = config.comercial.vendaVarejo;
   const atacadoAtivo = config.comercial.vendaAtacado;

@@ -29,6 +29,11 @@ const consumoInsumoSchema = z.object({
   quantidade: z.number().min(0).max(1_000_000),
 });
 
+const itemKitSchema = z.object({
+  varianteId: z.string().uuid(),
+  quantidade: z.number().int().min(1).max(10_000),
+});
+
 const produtoSchema = z.object({
   id: z.string().uuid(),
   nome: z.string().trim().min(1, 'Informe o nome do produto.').max(160),
@@ -38,6 +43,8 @@ const produtoSchema = z.object({
   fornecedorId: idOpcional,
   fornecedores: z.array(vinculoFornecedorSchema).max(20).optional(),
   insumos: z.array(consumoInsumoSchema).max(50).optional(),
+  ehKit: z.boolean().optional(),
+  kit: z.array(itemKitSchema).max(30).optional(),
   camposAtivos: z.record(z.string(), z.boolean()).default({}),
   tipoCompra: z.enum(['unitario', 'atacado']),
   valorTotalCompra: dinheiro,
@@ -77,6 +84,43 @@ export const productsSchema = z
         fornecedoresDoProduto.add(vinculo.fornecedorId);
       }
 
+      if (produto.ehKit) {
+        if (!produto.kit || produto.kit.length === 0) {
+          contexto.addIssue({
+            code: 'custom',
+            message: `O kit ${produto.nome} precisa de ao menos um componente.`,
+          });
+        }
+
+        if (produto.variacoes.length !== 1) {
+          contexto.addIssue({
+            code: 'custom',
+            message: `O kit ${produto.nome} deve ter uma única variação.`,
+          });
+        }
+
+        const proprias = new Set(produto.variacoes.map((variacao) => variacao.id));
+        const componentes = new Set<string>();
+
+        for (const item of produto.kit ?? []) {
+          if (proprias.has(item.varianteId)) {
+            contexto.addIssue({
+              code: 'custom',
+              message: `O kit ${produto.nome} não pode conter a si mesmo.`,
+            });
+          }
+
+          if (componentes.has(item.varianteId)) {
+            contexto.addIssue({
+              code: 'custom',
+              message: `Componente repetido no kit ${produto.nome}.`,
+            });
+          }
+
+          componentes.add(item.varianteId);
+        }
+      }
+
       const insumosDoProduto = new Set<string>();
 
       for (const consumo of produto.insumos ?? []) {
@@ -112,8 +156,15 @@ export type ProductsInput = z.infer<typeof productsSchema>;
 type ProdutoEntrada = ProductsInput['produtos'][number];
 type VinculoEntrada = z.infer<typeof vinculoFornecedorSchema>;
 
+type KitItemRow = {
+  component_variant_id: string;
+  quantity: number;
+  sort_order: number;
+};
+
 type VariantRow = {
   id: string;
+  unit_cost: number;
   sku: string | null;
   attributes: Record<string, string> | null;
   stock_quantity: number;
@@ -161,13 +212,15 @@ type ProductRow = {
   product_suppliers: SupplierLinkRow[] | null;
   supplies_cost: number;
   product_materials: MaterialLinkRow[] | null;
+  is_kit: boolean;
+  product_kit_items: KitItemRow[] | null;
 };
 
 export async function getProducts(ctx: AuthContext) {
   const { data, error } = await ctx.supabase
     .from('products')
     .select(
-      'id, name, image_url, category_id, subcategory_id, supplier_id, purchase_type, enabled_fields, purchase_total, freight_total, packaging_total, card_fee_pct, sales_tax_pct, fixed_cost_pct, retail_margin_pct, wholesale_margin_pct, retail_price, wholesale_price, created_at, product_variants(id, sku, attributes, stock_quantity, purchased_quantity, sort_order), product_suppliers(supplier_id, is_primary, supplier_sku, last_cost, lead_time_days, active, sort_order), supplies_cost, product_materials(material_id, quantity, sort_order)'
+      'id, name, image_url, category_id, subcategory_id, supplier_id, purchase_type, enabled_fields, purchase_total, freight_total, packaging_total, card_fee_pct, sales_tax_pct, fixed_cost_pct, retail_margin_pct, wholesale_margin_pct, retail_price, wholesale_price, created_at, product_variants(id, sku, attributes, stock_quantity, purchased_quantity, unit_cost, sort_order), product_suppliers(supplier_id, is_primary, supplier_sku, last_cost, lead_time_days, active, sort_order), supplies_cost, product_materials(material_id, quantity, sort_order), is_kit, product_kit_items(component_variant_id, quantity, sort_order)'
     )
     .eq('tenant_id', ctx.tenantId)
     .order('sort_order', { ascending: true })
@@ -183,7 +236,38 @@ export async function getProducts(ctx: AuthContext) {
   const ocultarCustos = ctx.role === 'cashier';
   const valor = (numero: number) => (ocultarCustos ? 0 : Number(numero));
 
-  const produtos = ((data ?? []) as unknown as ProductRow[]).map((item) => ({
+  const linhas = (data ?? []) as unknown as ProductRow[];
+  const estoquePorVariante = new Map<string, number>();
+  const custoPorVariante = new Map<string, number>();
+
+  for (const linha of linhas) {
+    for (const variante of linha.product_variants ?? []) {
+      estoquePorVariante.set(variante.id, Number(variante.stock_quantity));
+      custoPorVariante.set(variante.id, Number(variante.unit_cost));
+    }
+  }
+
+  const produtos = linhas.map((item) => {
+    const itensKit = [...(item.product_kit_items ?? [])].sort(
+      (a, b) => a.sort_order - b.sort_order
+    );
+    const custoKit = itensKit.reduce(
+      (soma, componente) =>
+        soma + componente.quantity * (custoPorVariante.get(componente.component_variant_id) ?? 0),
+      0
+    );
+    const estoqueKit =
+      itensKit.length === 0
+        ? 0
+        : Math.min(
+            ...itensKit.map((componente) =>
+              Math.floor(
+                (estoquePorVariante.get(componente.component_variant_id) ?? 0) / componente.quantity
+              )
+            )
+          );
+
+    return {
     id: item.id,
     nome: item.name,
     imagem: item.image_url ?? '',
@@ -208,11 +292,16 @@ export async function getProducts(ctx: AuthContext) {
         quantidade: Number(consumo.quantity),
       })),
     custoInsumos: valor(item.supplies_cost),
+    ehKit: item.is_kit,
+    kit: itensKit.map((componente) => ({
+      varianteId: componente.component_variant_id,
+      quantidade: componente.quantity,
+    })),
     camposAtivos: item.enabled_fields ?? {},
-    tipoCompra: item.purchase_type,
-    valorTotalCompra: valor(item.purchase_total),
-    freteTotal: valor(item.freight_total),
-    embalagemTotal: valor(item.packaging_total),
+    tipoCompra: item.is_kit ? 'unitario' : item.purchase_type,
+    valorTotalCompra: item.is_kit ? valor(Number(custoKit.toFixed(4))) : valor(item.purchase_total),
+    freteTotal: item.is_kit ? 0 : valor(item.freight_total),
+    embalagemTotal: item.is_kit ? 0 : valor(item.packaging_total),
     taxaCartao: valor(item.card_fee_pct),
     impostos: valor(item.sales_tax_pct),
     custoFixoRateado: valor(item.fixed_cost_pct),
@@ -226,11 +315,12 @@ export async function getProducts(ctx: AuthContext) {
         id: variacao.id,
         sku: variacao.sku ?? '',
         valores: variacao.attributes ?? {},
-        quantidade: variacao.purchased_quantity,
-        estoque: variacao.stock_quantity,
+        quantidade: item.is_kit ? 1 : variacao.purchased_quantity,
+        estoque: item.is_kit ? estoqueKit : variacao.stock_quantity,
       })),
     criadoEm: item.created_at,
-  }));
+    };
+  });
 
   return { vazio: produtos.length === 0, produtos };
 }

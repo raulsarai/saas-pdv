@@ -74,6 +74,8 @@ export type Produto = {
   fornecedores?: VinculoFornecedor[];
   insumos?: ConsumoInsumo[];
   custoInsumos?: number;
+  ehKit?: boolean;
+  kit?: ItemKit[];
   camposAtivos: CamposAtivos;
   tipoCompra: TipoCompra;
   valorTotalCompra: number;
@@ -907,3 +909,8 @@ export function custoInsumosDoProduto(produto: Produto) {
 
   return produto.custoInsumos ?? 0;
 }
+
+export type ItemKit = {
+  varianteId: string;
+  quantidade: number;
+};

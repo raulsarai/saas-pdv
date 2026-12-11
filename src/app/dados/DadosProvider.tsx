@@ -758,6 +758,32 @@ function useLogicaDados() {
     );
   }, [carregado]);
 
+  // normalizarIdsProdutos: o servidor exige UUID nos ids de produtos e variações.
+  useEffect(() => {
+    if (!carregado) return;
+
+    const ehUuid = (valor: string) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        valor,
+      );
+
+    setProdutos((atuais) => {
+      const precisa = atuais.some(
+        (item) => !ehUuid(item.id) || item.variacoes.some((v) => !ehUuid(v.id)),
+      );
+
+      if (!precisa) return atuais;
+
+      return atuais.map((item) => ({
+        ...item,
+        id: ehUuid(item.id) ? item.id : crypto.randomUUID(),
+        variacoes: item.variacoes.map((v) =>
+          ehUuid(v.id) ? v : { ...v, id: crypto.randomUUID() },
+        ),
+      }));
+    });
+  }, [carregado, produtos]);
+
   useEffect(() => {
     document.title = config.empresa.nome || "PDV";
   }, [config.empresa.nome]);

@@ -51,11 +51,6 @@ type ConfigTema = {
 
 const CHAVE_CONFIG = "beleza-config-v6";
 
-export const ACESSO_TESTE = {
-  email: "admin@minhaloja.com",
-  senha: "123456",
-};
-
 export function identificarTenant(): string {
   if (typeof window === "undefined") return "demo";
 

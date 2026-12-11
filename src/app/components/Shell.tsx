@@ -15,6 +15,7 @@ const itensMenu = [
   { href: "/produtos", label: "Produtos" },
   { href: "/categorias", label: "Categorias" },
   { href: "/fornecedores", label: "Fornecedores" },
+  { href: "/insumos", label: "Insumos" },
   { href: "/clientes", label: "Clientes" },
   { href: "/relatorios", label: "Relatórios" },
 ];

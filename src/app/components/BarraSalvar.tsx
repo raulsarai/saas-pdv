@@ -6,24 +6,42 @@ type Estado = { pendencias: string[]; salvando: boolean; erro: string };
 
 const vazio: Estado = { pendencias: [], salvando: false, erro: "" };
 
+type JanelaEstado = Window & {
+  __salvarEstado?: Estado;
+  __salvarEstadoInsumos?: Estado;
+};
+
 export default function BarraSalvar() {
-  const [estado, setEstado] = useState<Estado>(vazio);
+  const [principal, setPrincipal] = useState<Estado>(vazio);
+  const [insumos, setInsumos] = useState<Estado>(vazio);
 
   useEffect(() => {
-    const atual = (window as unknown as { __salvarEstado?: Estado }).__salvarEstado;
+    const janela = window as JanelaEstado;
 
-    if (atual) setEstado(atual);
+    if (janela.__salvarEstado) setPrincipal(janela.__salvarEstado);
+    if (janela.__salvarEstadoInsumos) setInsumos(janela.__salvarEstadoInsumos);
 
-    function aoMudar(evento: Event) {
-      setEstado((evento as CustomEvent<Estado>).detail);
+    function aoMudarPrincipal(evento: Event) {
+      setPrincipal((evento as CustomEvent<Estado>).detail);
     }
 
-    window.addEventListener("salvar-estado", aoMudar);
+    function aoMudarInsumos(evento: Event) {
+      setInsumos((evento as CustomEvent<Estado>).detail);
+    }
 
-    return () => window.removeEventListener("salvar-estado", aoMudar);
+    window.addEventListener("salvar-estado", aoMudarPrincipal);
+    window.addEventListener("salvar-estado-insumos", aoMudarInsumos);
+
+    return () => {
+      window.removeEventListener("salvar-estado", aoMudarPrincipal);
+      window.removeEventListener("salvar-estado-insumos", aoMudarInsumos);
+    };
   }, []);
 
-  const temPendencias = estado.pendencias.length > 0;
+  const pendencias = [...principal.pendencias, ...insumos.pendencias];
+  const salvando = principal.salvando || insumos.salvando;
+  const erro = principal.erro || insumos.erro;
+  const temPendencias = pendencias.length > 0;
 
   useEffect(() => {
     if (!temPendencias) return;
@@ -53,20 +71,14 @@ export default function BarraSalvar() {
     <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-4">
       <div className="flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-orange-200 bg-white px-5 py-3 shadow-2xl">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-900">
-            Alterações não salvas
-          </p>
-          <p className="truncate text-xs text-slate-600">
-            {estado.pendencias.join(", ")}
-          </p>
-          {estado.erro ? (
-            <p className="text-xs font-medium text-red-600">{estado.erro}</p>
-          ) : null}
+          <p className="text-sm font-semibold text-slate-900">Alterações não salvas</p>
+          <p className="truncate text-xs text-slate-600">{pendencias.join(", ")}</p>
+          {erro ? <p className="text-xs font-medium text-red-600">{erro}</p> : null}
         </div>
         <button
           type="button"
           onClick={descartar}
-          disabled={estado.salvando}
+          disabled={salvando}
           className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
         >
           Descartar
@@ -74,10 +86,10 @@ export default function BarraSalvar() {
         <button
           type="button"
           onClick={salvar}
-          disabled={estado.salvando}
+          disabled={salvando}
           className="rounded-xl bg-orange-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {estado.salvando ? "Salvando..." : "Salvar alterações"}
+          {salvando ? "Salvando..." : "Salvar alterações"}
         </button>
       </div>
     </div>

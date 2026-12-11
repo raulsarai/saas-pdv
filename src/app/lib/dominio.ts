@@ -72,6 +72,8 @@ export type Produto = {
   subcategoriaId: string;
   fornecedorId: string;
   fornecedores?: VinculoFornecedor[];
+  insumos?: ConsumoInsumo[];
+  custoInsumos?: number;
   camposAtivos: CamposAtivos;
   tipoCompra: TipoCompra;
   valorTotalCompra: number;
@@ -319,7 +321,8 @@ export function calcularCustoUnitario(produto: Produto) {
 
   return (
     (produto.valorTotalCompra + produto.freteTotal + produto.embalagemTotal) /
-    quantidade
+      quantidade +
+    custoInsumosDoProduto(produto)
   );
 }
 
@@ -864,4 +867,43 @@ export function vinculosDoProduto(produto: Produto): VinculoFornecedor[] {
         },
       ]
     : [];
+}
+
+export type Insumo = {
+  id: string;
+  nome: string;
+  unidade: string;
+  precoEmbalagem: number;
+  qtdEmbalagem: number;
+  ativo: boolean;
+  observacoes: string;
+};
+
+export type ConsumoInsumo = {
+  insumoId: string;
+  quantidade: number;
+};
+
+export function custoUnitarioInsumo(insumo: Insumo) {
+  return insumo.qtdEmbalagem > 0 ? insumo.precoEmbalagem / insumo.qtdEmbalagem : 0;
+}
+
+let registroInsumos: Insumo[] | null = null;
+
+export function registrarInsumos(lista: Insumo[] | null) {
+  registroInsumos = lista;
+}
+
+export function custoInsumosDoProduto(produto: Produto) {
+  if (registroInsumos && produto.insumos) {
+    const mapa = new Map(registroInsumos.map((item) => [item.id, item] as const));
+
+    return produto.insumos.reduce((soma, consumo) => {
+      const insumo = mapa.get(consumo.insumoId);
+
+      return soma + (insumo ? consumo.quantidade * custoUnitarioInsumo(insumo) : 0);
+    }, 0);
+  }
+
+  return produto.custoInsumos ?? 0;
 }

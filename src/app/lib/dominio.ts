@@ -55,6 +55,15 @@ export type Variacao = {
   estoque: number;
 };
 
+export type VinculoFornecedor = {
+  fornecedorId: string;
+  principal: boolean;
+  codigoFornecedor: string;
+  ultimoCusto: number | null;
+  prazoDias: number | null;
+  ativo: boolean;
+};
+
 export type Produto = {
   id: string;
   nome: string;
@@ -62,6 +71,7 @@ export type Produto = {
   categoriaId: string;
   subcategoriaId: string;
   fornecedorId: string;
+  fornecedores?: VinculoFornecedor[];
   camposAtivos: CamposAtivos;
   tipoCompra: TipoCompra;
   valorTotalCompra: number;
@@ -837,4 +847,21 @@ export function resumoEndereco(fornecedor: Fornecedor) {
     .join(" - ");
 
   return [linha1, linha2, fornecedor.cep].filter(Boolean).join(" • ");
+}
+
+export function vinculosDoProduto(produto: Produto): VinculoFornecedor[] {
+  if (produto.fornecedores) return produto.fornecedores;
+
+  return produto.fornecedorId
+    ? [
+        {
+          fornecedorId: produto.fornecedorId,
+          principal: true,
+          codigoFornecedor: "",
+          ultimoCusto: null,
+          prazoDias: null,
+          ativo: true,
+        },
+      ]
+    : [];
 }

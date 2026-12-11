@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { confirmar } from "../../lib/dialogo";
+
 import {
   TipoCompra,
   Fornecedor,
@@ -22,6 +25,7 @@ import InsumosDoProduto from "../../components/InsumosDoProduto";
 import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
 import KitDoProduto from "../../components/KitDoProduto";
 import CampoSku from "../../components/CampoSku";
+import ValorDaCompra from "../../components/ValorDaCompra";
 import SelectBusca from "../../components/SelectBusca";
 import { useDados } from "../../dados/DadosProvider";
 
@@ -70,6 +74,74 @@ export default function PaginaProdutos() {
     adicionarOpcao,
     excluirOpcao
   } = useDados();
+
+  const [usaVariacoes, setUsaVariacoes] = useState(false);
+  const [aguardandoSalvar, setAguardandoSalvar] = useState(false);
+
+  useEffect(() => {
+    setUsaVariacoes(
+      produto.variacoes.length > 1 ||
+        produto.variacoes.some((variacao) =>
+          Object.values(variacao.valores ?? {}).some(Boolean),
+        ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [produto.id, produto.variacoes[0]?.id]);
+
+  async function desativarVariacoes() {
+    const temExtras =
+      produto.variacoes.length > 1 ||
+      produto.variacoes.some((variacao) =>
+        Object.values(variacao.valores ?? {}).some(Boolean),
+      );
+
+    if (temExtras) {
+      const confirmado = await confirmar({
+        titulo: "Remover variações?",
+        mensagem:
+          "As variações serão unidas em uma só, com a quantidade somada. Cor, tamanho e sabor escolhidos serão apagados.",
+        confirmarTexto: "Remover variações",
+        perigo: true,
+      });
+
+      if (!confirmado) return;
+    }
+
+    todosAtributos.forEach((atributo) => {
+      if (ativo(atributo.id)) alternarCampo(atributo.id, false);
+    });
+
+    setProduto((atual) => ({
+      ...atual,
+      variacoes: [
+        {
+          ...atual.variacoes[0],
+          valores: {},
+          quantidade: atual.variacoes.reduce((soma, item) => soma + item.quantidade, 0),
+          estoque: atual.variacoes.reduce((soma, item) => soma + item.estoque, 0),
+        },
+      ],
+    }));
+    setUsaVariacoes(false);
+  }
+
+  function alternarComVariacao(atributoId: string, valor: boolean) {
+    if (valor) setUsaVariacoes(true);
+    alternarCampo(atributoId, valor);
+  }
+
+  function cadastrarESalvar() {
+    setAguardandoSalvar(true);
+    salvarProduto();
+  }
+
+  useEffect(() => {
+    if (!aguardandoSalvar) return;
+
+    setAguardandoSalvar(false);
+
+    if (!erroProduto) window.dispatchEvent(new Event("salvar-alteracoes"));
+  }, [aguardandoSalvar, erroProduto, produtos]);
 
   return (
       <>
@@ -139,7 +211,7 @@ export default function PaginaProdutos() {
                         rotulo={atributo.nome}
                         marcado={ativo(atributo.id)}
                         aoAlterar={(valor) =>
-                          alternarCampo(atributo.id, valor)
+                          alternarComVariacao(atributo.id, valor)
                         }
                       />
                     ))}
@@ -240,15 +312,9 @@ export default function PaginaProdutos() {
               </div>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                <Campo rotulo="Valor total da compra (R$)">
-                  <CampoNumero
-                    valor={produto.valorTotalCompra}
-                    aoAlterar={(valor) =>
-                      setProduto({ ...produto, valorTotalCompra: valor })
-                    }
-                    className={classeInput}
-                  />
-                </Campo>
+                <div className="sm:col-span-3">
+                  <ValorDaCompra />
+                </div>
 
                 <Campo rotulo="Frete total do lote (R$)">
                   <CampoNumero
@@ -275,6 +341,22 @@ export default function PaginaProdutos() {
                 <InsumosDoProduto />
               </div>
 
+              <label className="mt-5 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={usaVariacoes}
+                  onChange={(evento) =>
+                    evento.target.checked
+                      ? setUsaVariacoes(true)
+                      : desativarVariacoes()
+                  }
+                  className="h-4 w-4 accent-purple-600"
+                />
+                Este produto tem variações (cor, tamanho, sabor ou outro)
+              </label>
+
+              {usaVariacoes ? (
+              <>
               <div className="mt-5">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-slate-700">
@@ -423,6 +505,38 @@ export default function PaginaProdutos() {
                 </div>
               ) : null}
 
+              </>
+              ) : produto.variacoes[0] ? (
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  <Campo rotulo="Código SKU">
+                    <CampoSku
+                      variacaoId={produto.variacoes[0].id}
+                      valor={produto.variacoes[0].sku}
+                      desabilitado={!ativo("sku")}
+                      aoAlterar={(sku) =>
+                        atualizarVariacao(produto.variacoes[0].id, { sku })
+                      }
+                    />
+                  </Campo>
+                  <Campo rotulo="Quantidade comprada">
+                    <CampoNumero
+                      valor={produto.variacoes[0].quantidade}
+                      aoAlterar={(valor) =>
+                        alterarQuantidadeVariacao(produto.variacoes[0].id, valor)
+                      }
+                      decimais={0}
+                      className={classeInput}
+                    />
+                  </Campo>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs text-slate-500">Em estoque</p>
+                    <p className="text-lg font-bold text-slate-800">
+                      {produto.variacoes[0].estoque} un.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-sky-200 bg-sky-50 p-3">
                   <p className="text-sm font-medium text-sky-700">
@@ -560,7 +674,7 @@ export default function PaginaProdutos() {
 
             <div className="grid gap-3">
               <button
-                onClick={salvarProduto}
+                onClick={cadastrarESalvar}
                 className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700"
               >
                 {produto.id ? "Salvar alterações" : "Cadastrar produto"}

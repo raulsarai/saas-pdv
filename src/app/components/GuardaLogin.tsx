@@ -14,6 +14,7 @@ import {
 import { createClient } from "../(app)/lib/supabase/client";
 import type { Sessao, TemaLogin } from "../lib/autenticacao";
 import { carregarConfigLogin, linkContato } from "../lib/configLogin";
+import { buscarMarcaPublica, carregarMarcaCache } from "../lib/marcaPublica";
 import type { ConfigLogin } from "../lib/configLogin";
 
 function estiloDoTema(tema: TemaLogin) {
@@ -697,8 +698,15 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
   useEffect(() => {
     let ativo = true;
 
-    setTema(carregarTemaLogin());
-    setLogin(carregarConfigLogin());
+    const marcaEmCache = carregarMarcaCache();
+    setTema(marcaEmCache?.tema ?? carregarTemaLogin());
+    setLogin(marcaEmCache?.login ?? carregarConfigLogin());
+
+    buscarMarcaPublica().then((marca) => {
+      if (!ativo || !marca) return;
+      setTema(marca.tema);
+      setLogin(marca.login);
+    });
 
     carregarSessaoAsync().then((atual) => {
       if (!ativo) return;

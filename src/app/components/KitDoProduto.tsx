@@ -10,8 +10,9 @@ import { brl, calcularCustoUnitario, classeInput, rotuloVariacao } from "../lib/
 import type { ItemKit, Produto } from "../lib/dominio";
 
 export default function KitDoProduto() {
-  const { produto, setProduto, produtos, todosAtributos } = useDados();
-  const [desconto, setDesconto] = useState(0);
+  const { produto, setProduto, produtos, todosAtributos, atacadoAtivo } = useDados();
+  const [descontoPct, setDescontoPct] = useState(0);
+  const [descontoValor, setDescontoValor] = useState(0);
 
   const kit = produto.kit ?? [];
   const ehKit = Boolean(produto.ehKit);
@@ -34,14 +35,29 @@ export default function KitDoProduto() {
     return opcoes.find((opcao) => opcao.varianteId === varianteId);
   }
 
-  function aplicar(lista: ItemKit[]) {
+  const custoComponentes = kit.reduce((soma, item) => {
+    const dados = dadosDaVariante(item.varianteId);
+
+    return soma + (dados ? item.quantidade * calcularCustoUnitario(dados.produto) : 0);
+  }, 0);
+
+  const estoqueMaximo =
+    kit.length === 0
+      ? 0
+      : Math.min(
+          ...kit.map((item) =>
+            Math.floor((dadosDaVariante(item.varianteId)?.estoque ?? 0) / item.quantidade),
+          ),
+        );
+
+  function aplicar(lista: ItemKit[], manterEstoque = false) {
     const custo = lista.reduce((soma, item) => {
       const dados = dadosDaVariante(item.varianteId);
 
       return soma + (dados ? item.quantidade * calcularCustoUnitario(dados.produto) : 0);
     }, 0);
 
-    const estoque =
+    const maximo =
       lista.length === 0
         ? 0
         : Math.min(
@@ -50,12 +66,28 @@ export default function KitDoProduto() {
             ),
           );
 
+    setProduto((atual) => {
+      const atualEstoque = atual.variacoes[0]?.estoque ?? 0;
+      const estoque = manterEstoque ? Math.min(atualEstoque, maximo) : maximo;
+
+      return {
+        ...atual,
+        kit: lista,
+        valorTotalCompra: Number(custo.toFixed(4)),
+        variacoes: atual.variacoes.map((variacao, indice) =>
+          indice === 0 ? { ...variacao, quantidade: 1, estoque } : variacao,
+        ),
+      };
+    });
+  }
+
+  function definirEstoque(valor: number) {
+    const limite = Math.max(0, Math.min(Math.round(valor), estoqueMaximo));
+
     setProduto((atual) => ({
       ...atual,
-      kit: lista,
-      valorTotalCompra: Number(custo.toFixed(4)),
       variacoes: atual.variacoes.map((variacao, indice) =>
-        indice === 0 ? { ...variacao, quantidade: 1, estoque } : variacao,
+        indice === 0 ? { ...variacao, estoque: limite } : variacao,
       ),
     }));
   }
@@ -79,21 +111,34 @@ export default function KitDoProduto() {
   }
 
   const somaVarejo = kit.reduce(
-    (soma, item) => soma + item.quantidade * (dadosDaVariante(item.varianteId)?.produto.precoVendaVarejo ?? 0),
+    (soma, item) =>
+      soma + item.quantidade * (dadosDaVariante(item.varianteId)?.produto.precoVendaVarejo ?? 0),
     0,
   );
   const somaAtacado = kit.reduce(
-    (soma, item) => soma + item.quantidade * (dadosDaVariante(item.varianteId)?.produto.precoVendaAtacado ?? 0),
+    (soma, item) =>
+      soma + item.quantidade * (dadosDaVariante(item.varianteId)?.produto.precoVendaAtacado ?? 0),
     0,
   );
 
-  function aplicarPrecos() {
-    const fator = 1 - Math.min(Math.max(desconto, 0), 100) / 100;
+  const percentual = Math.min(Math.max(descontoPct, 0), 100);
+  const valorFixo = Math.max(descontoValor, 0);
 
+  function precoFinal(soma: number) {
+    return Number(Math.max(0, soma * (1 - percentual / 100) - valorFixo).toFixed(2));
+  }
+
+  const finalVarejo = precoFinal(somaVarejo);
+  const finalAtacado = precoFinal(somaAtacado);
+  const economiaVarejo = Math.max(0, somaVarejo - finalVarejo);
+  const economiaAtacado = Math.max(0, somaAtacado - finalAtacado);
+  const descontoTotalPct = somaVarejo > 0 ? (economiaVarejo / somaVarejo) * 100 : 0;
+
+  function aplicarPrecos() {
     setProduto((atual) => ({
       ...atual,
-      precoVendaVarejo: Number((somaVarejo * fator).toFixed(2)),
-      precoVendaAtacado: Number((somaAtacado * fator).toFixed(2)),
+      precoVendaVarejo: finalVarejo,
+      precoVendaAtacado: finalAtacado,
     }));
   }
 
@@ -111,11 +156,19 @@ export default function KitDoProduto() {
 
       {ehKit ? (
         <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/50 p-4">
-          <p className="text-sm font-semibold text-slate-700">Composição do kit</p>
-          <p className="mt-1 text-xs text-slate-500">
-            O estoque do kit é calculado pelos componentes e a venda baixa cada componente. O custo
-            é a soma dos componentes mais os insumos do kit. Kits não podem conter outros kits.
-          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-700">Composição do kit</p>
+              <p className="mt-1 text-xs text-slate-500">
+                O estoque do kit é calculado pelos componentes e a venda baixa cada componente. Kits
+                não podem conter outros kits.
+              </p>
+            </div>
+            <p className="text-xs font-medium text-slate-500">
+              {kit.length} {kit.length === 1 ? "componente" : "componentes"} • custo{" "}
+              {brl.format(custoComponentes)}
+            </p>
+          </div>
 
           <div className="mt-3 space-y-2">
             {kit.map((item) => {
@@ -132,7 +185,9 @@ export default function KitDoProduto() {
                     </p>
                     <p className="text-xs text-slate-500">
                       Estoque: {dados?.estoque ?? 0} un.
-                      {dados ? ` • custo ${brl.format(calcularCustoUnitario(dados.produto))}` : ""}
+                      {dados
+                        ? ` • custo ${brl.format(calcularCustoUnitario(dados.produto))}`
+                        : ""}
                     </p>
                   </div>
 
@@ -147,6 +202,7 @@ export default function KitDoProduto() {
                               ? { ...atual, quantidade: Math.max(1, Math.round(valor)) }
                               : atual,
                           ),
+                          true,
                         )
                       }
                       className={classeInput}
@@ -155,7 +211,12 @@ export default function KitDoProduto() {
 
                   <button
                     type="button"
-                    onClick={() => aplicar(kit.filter((atual) => atual.varianteId !== item.varianteId))}
+                    onClick={() =>
+                      aplicar(
+                        kit.filter((atual) => atual.varianteId !== item.varianteId),
+                        true,
+                      )
+                    }
                     className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200"
                   >
                     Remover
@@ -170,7 +231,7 @@ export default function KitDoProduto() {
             valor=""
             className="mt-3 w-full"
             desabilitado={disponiveis.length === 0}
-            aoAlterar={(valor) => aplicar([...kit, { varianteId: valor, quantidade: 1 }])}
+            aoAlterar={(valor) => aplicar([...kit, { varianteId: valor, quantidade: 1 }], true)}
             placeholder={
               opcoes.length === 0
                 ? "Cadastre produtos para montar o kit"
@@ -182,34 +243,84 @@ export default function KitDoProduto() {
             }))}
           />
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
             <div className="rounded-xl border border-amber-200 bg-white p-3">
-              <p className="text-xs text-slate-500">Soma dos preços dos componentes</p>
-              <p className="text-sm font-semibold text-slate-800">
-                Varejo {brl.format(somaVarejo)} • Atacado {brl.format(somaAtacado)}
+              <p className="text-xs text-slate-500">Desconto do combo</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <Campo rotulo="Em %">
+                  <CampoNumero valor={descontoPct} aoAlterar={setDescontoPct} className={classeInput} />
+                </Campo>
+                <Campo rotulo="Em R$">
+                  <CampoNumero
+                    valor={descontoValor}
+                    aoAlterar={setDescontoValor}
+                    className={classeInput}
+                  />
+                </Campo>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">
+                O percentual incide sobre a soma dos componentes e o valor em reais é subtraído
+                depois. Total de {descontoTotalPct.toFixed(1)}% de desconto no varejo.
               </p>
             </div>
 
             <div className="rounded-xl border border-amber-200 bg-white p-3">
-              <p className="text-xs text-slate-500">Estoque disponível do kit</p>
-              <p className="text-sm font-semibold text-slate-800">
-                {produto.variacoes[0]?.estoque ?? 0} kit(s)
+              <p className="text-xs text-slate-500">Kits disponíveis</p>
+              <CampoNumero
+                valor={produto.variacoes[0]?.estoque ?? 0}
+                aoAlterar={definirEstoque}
+                decimais={0}
+                className={`${classeInput} mt-2`}
+              />
+              <p className="mt-2 text-[11px] text-slate-500">
+                Máximo pelos componentes: {estoqueMaximo} kit(s).
               </p>
             </div>
           </div>
 
-          <div className="mt-3 grid items-end gap-3 sm:grid-cols-[160px_auto]">
-            <Campo rotulo="Desconto do combo (%)">
-              <CampoNumero valor={desconto} aoAlterar={setDesconto} className={classeInput} />
-            </Campo>
-            <button
-              type="button"
-              onClick={aplicarPrecos}
-              disabled={kit.length === 0}
-              className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
-            >
-              Aplicar preços do kit
-            </button>
+          <div className="mt-3 rounded-xl border border-amber-300 bg-white p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-slate-500">
+                  Soma dos componentes: varejo {brl.format(somaVarejo)} • atacado{" "}
+                  {brl.format(somaAtacado)}
+                </p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <p className="text-sm font-medium text-slate-600">Preço final do kit</p>
+                  <p className="text-2xl font-bold text-amber-700">{brl.format(finalVarejo)}</p>
+                  {atacadoAtivo ? (
+                    <p className="text-sm font-semibold text-amber-700">
+                      atacado {brl.format(finalAtacado)}
+                    </p>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Economia de {brl.format(economiaVarejo)} no varejo
+                  {atacadoAtivo ? ` e ${brl.format(economiaAtacado)} no atacado` : ""} em relação à
+                  soma dos componentes.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={aplicarPrecos}
+                disabled={kit.length === 0}
+                className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+              >
+                Usar este preço no kit
+              </button>
+            </div>
+
+            <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                <p className="text-slate-500">Preço salvo no varejo</p>
+                <p className="font-semibold text-slate-800">{brl.format(produto.precoVendaVarejo)}</p>
+              </div>
+              <div className="rounded-lg bg-slate-50 px-3 py-2">
+                <p className="text-slate-500">Preço salvo no atacado</p>
+                <p className="font-semibold text-slate-800">{brl.format(produto.precoVendaAtacado)}</p>
+              </div>
+            </div>
           </div>
 
           {produto.variacoes[0] ? (

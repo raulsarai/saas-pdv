@@ -41,6 +41,13 @@ export default function PaginaPdv() {
     setFormaPagamento,
     desconto,
     setDesconto,
+    cashbackDisponivel,
+    usarCashback,
+    setUsarCashback,
+    cashbackValor,
+    setCashbackValor,
+    consultandoCashback,
+    consultarCashback,
     subtotalCarrinho,
     descontoAplicado,
     totalCarrinho,
@@ -541,6 +548,43 @@ export default function PaginaPdv() {
                 <ListaClientes />
               </Campo>
 
+              <Campo rotulo="Cashback">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={consultarCashback}
+                    disabled={consultandoCashback || !cliente.trim()}
+                    className="flex-1 rounded-xl bg-purple-100 px-3 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-200 disabled:opacity-50"
+                  >
+                    {consultandoCashback ? "Consultando..." : "Consultar saldo"}
+                  </button>
+                  {cashbackDisponivel > 0 ? (
+                    <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={usarCashback}
+                        onChange={(evento) => {
+                          setUsarCashback(evento.target.checked);
+                          setCashbackValor(
+                            evento.target.checked
+                              ? Number(Math.min(cashbackDisponivel, totalCarrinho).toFixed(2))
+                              : 0,
+                          );
+                        }}
+                        className="h-4 w-4"
+                      />
+                      Usar
+                    </label>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Disponível: {brl.format(cashbackDisponivel)}
+                  {usarCashback && cashbackValor > 0
+                    ? ` · Abatendo ${brl.format(Math.min(cashbackValor, cashbackDisponivel, totalCarrinho))}`
+                    : ""}
+                </p>
+              </Campo>
+
               <Campo rotulo="Pagamento">
                 <select
                   value={formaPagamento}
@@ -583,6 +627,14 @@ export default function PaginaPdv() {
                 <span>Desconto</span>
                 <span>-{brl.format(descontoAplicado)}</span>
               </div>
+              {usarCashback && cashbackValor > 0 ? (
+                <div className="mt-1 flex justify-between text-purple-700">
+                  <span>Cashback</span>
+                  <span>
+                    -{brl.format(Math.min(cashbackValor, cashbackDisponivel, totalCarrinho))}
+                  </span>
+                </div>
+              ) : null}
               <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-xl font-bold text-slate-900">
                 <span>Total</span>
                 <span>{brl.format(totalCarrinho)}</span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+
 import {
   brl,
   classeInput,
@@ -12,6 +14,7 @@ import {
 } from "../../lib/dominio";
 import { Campo, Miniatura, ImagemUpload } from "../../components/ui";
 import { useDados } from "../../dados/DadosProvider";
+import { buscarCnpj } from "../../lib/cnpj";
 
 export default function PaginaFornecedores() {
   const {
@@ -29,6 +32,45 @@ export default function PaginaFornecedores() {
     campoFornecedor
   } = useDados();
 
+  const [buscandoCnpj, setBuscandoCnpj] = useState(false);
+  const [avisoCnpj, setAvisoCnpj] = useState("");
+  const cnpjConsultado = useRef("");
+
+  useEffect(() => {
+    const digitos = (fornecedorForm.documento ?? "").replace(/\D/g, "");
+
+    if (digitos.length !== 14 || digitos === cnpjConsultado.current) {
+      if (digitos.length !== 14) setAvisoCnpj("");
+      return;
+    }
+
+    cnpjConsultado.current = digitos;
+    setBuscandoCnpj(true);
+    setAvisoCnpj("");
+
+    buscarCnpj(digitos).then((dados) => {
+      setBuscandoCnpj(false);
+
+      if (!dados) {
+        setAvisoCnpj("CNPJ não encontrado na base pública. Preencha manualmente.");
+        return;
+      }
+
+      setFornecedorForm((atual) => ({
+        ...atual,
+        nome: atual.nome.trim() ? atual.nome : dados.nome || dados.fantasia,
+        email: atual.email.trim() ? atual.email : dados.email,
+        telefone: atual.telefone.trim() ? atual.telefone : dados.telefone,
+        cep: atual.cep.trim() ? atual.cep : dados.cep,
+        rua: atual.rua.trim() ? atual.rua : dados.rua,
+        numero: atual.numero.trim() ? atual.numero : dados.numero,
+        bairro: atual.bairro.trim() ? atual.bairro : dados.bairro,
+        cidade: atual.cidade.trim() ? atual.cidade : dados.cidade,
+        uf: atual.uf.trim() ? atual.uf : dados.uf,
+      }));
+    });
+  }, [fornecedorForm.documento, setFornecedorForm]);
+
   return (
       <section className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
@@ -37,6 +79,18 @@ export default function PaginaFornecedores() {
               ? "Editar fornecedor"
               : "Cadastrar fornecedor"}
           </h2>
+
+          {buscandoCnpj ? (
+            <p className="mt-3 rounded-xl bg-slate-50 px-4 py-2 text-xs font-medium text-slate-600">
+              Buscando dados do CNPJ...
+            </p>
+          ) : null}
+
+          {avisoCnpj ? (
+            <p className="mt-3 rounded-xl bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+              {avisoCnpj}
+            </p>
+          ) : null}
 
           <div className="mt-5 grid gap-4">
             <div>

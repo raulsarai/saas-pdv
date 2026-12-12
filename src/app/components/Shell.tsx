@@ -16,6 +16,7 @@ const grupos = [
       { href: "/pdv", label: "PDV" },
       { href: "/caixa", label: "Caixa" },
       { href: "/clientes", label: "Clientes" },
+      { href: "/fidelidade", label: "Fidelidade" },
       { href: "/comissoes", label: "Comissões" },
       { href: "/relatorios", label: "Relatórios" },
     ],

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   classeInput,
   formatarCep,
@@ -9,6 +9,10 @@ import {
 } from "../../lib/dominio";
 import { Campo, Miniatura } from "../../components/ui";
 import { confirmar } from "../../lib/dialogo";
+import { buscarCep } from "../../lib/cep";
+import { registrarConsentimento } from "../../lib/crm";
+import Aniversariantes from "../../components/Aniversariantes";
+import HistoricoCliente from "../../components/HistoricoCliente";
 
 type Cliente = {
   id: string;
@@ -24,6 +28,7 @@ type Cliente = {
   cidade: string;
   uf: string;
   observacoes: string;
+  marketing_opt_in: boolean;
 };
 
 const vazio: Omit<Cliente, "id"> = {
@@ -39,6 +44,7 @@ const vazio: Omit<Cliente, "id"> = {
   cidade: "",
   uf: "",
   observacoes: "",
+  marketing_opt_in: false,
 };
 
 export default function ClientesPage() {
@@ -48,6 +54,12 @@ export default function ClientesPage() {
   const [editando, setEditando] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+  const [historico, setHistorico] = useState<{ id: string; nome: string } | null>(null);
+  const [salvandoCliente, setSalvandoCliente] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const [avisoCep, setAvisoCep] = useState("");
+  const cepPreenchido = useRef({ rua: "", bairro: "", cidade: "", uf: "" });
 
   const carregar = useCallback(async (termo: string) => {
     const resposta = await fetch(
@@ -72,33 +84,97 @@ export default function ClientesPage() {
 
   function alterar(chave: keyof Omit<Cliente, "id">, valor: string) {
     setForm((atual) => ({ ...atual, [chave]: valor }));
+    setErro("");
+    setAviso("");
+  }
+
+  async function consultarCep(valor: string) {
+    const digitos = valor.replace(/\D/g, "");
+
+    if (digitos.length !== 8) {
+      setAvisoCep("");
+      return;
+    }
+
+    setBuscandoCep(true);
+    setAvisoCep("");
+
+    try {
+      const endereco = await buscarCep(digitos);
+
+      if (!endereco) {
+        setAvisoCep("CEP não encontrado. Preencha o endereço manualmente.");
+        return;
+      }
+
+      const anterior = cepPreenchido.current;
+      const aplicado = { rua: "", bairro: "", cidade: "", uf: "" };
+
+      setForm((atual) => {
+        aplicado.rua = !atual.rua.trim() || atual.rua === anterior.rua ? endereco.rua : atual.rua;
+        aplicado.bairro =
+          !atual.bairro.trim() || atual.bairro === anterior.bairro
+            ? endereco.bairro
+            : atual.bairro;
+        aplicado.cidade =
+          !atual.cidade.trim() || atual.cidade === anterior.cidade
+            ? endereco.cidade
+            : atual.cidade;
+        aplicado.uf = !atual.uf.trim() || atual.uf === anterior.uf ? endereco.uf : atual.uf;
+
+        return { ...atual, cep: endereco.cep, ...aplicado };
+      });
+
+      cepPreenchido.current = aplicado;
+      setAvisoCep("");
+    } finally {
+      setBuscandoCep(false);
+    }
   }
 
   async function salvar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+
+    if (salvandoCliente) return;
+
     setErro("");
     setAviso("");
+    setSalvandoCliente(true);
 
-    const resposta = await fetch(
-      editando ? "/api/v1/customers/" + editando : "/api/v1/customers",
-      {
-        method: editando ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      },
-    );
+    try {
+      const resposta = await fetch(
+        editando ? "/api/v1/customers/" + editando : "/api/v1/customers",
+        {
+          method: editando ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        },
+      );
 
-    const corpo = await resposta.json().catch(() => null);
+      const corpo = await resposta.json().catch(() => null);
 
-    if (!resposta.ok) {
-      setErro(corpo?.message ?? "Não foi possível salvar o cliente.");
-      return;
+      if (!resposta.ok) {
+        setErro(corpo?.message ?? "Não foi possível salvar o cliente.");
+        return;
+      }
+
+      const clienteId = editando ?? corpo?.id;
+
+      if (clienteId) {
+        await registrarConsentimento(clienteId, marketing).catch(() => null);
+      }
+
+      setErro("");
+      setAviso(editando ? "Cliente atualizado." : "Cliente cadastrado.");
+      setForm(vazio);
+      setEditando(null);
+      setMarketing(false);
+      await carregar(busca);
+    } catch {
+      setErro("Não foi possível salvar. Verifique a conexão e tente de novo.");
+    } finally {
+      setSalvandoCliente(false);
     }
-
-    setAviso(editando ? "Cliente atualizado." : "Cliente cadastrado.");
-    setForm(vazio);
-    setEditando(null);
-    await carregar(busca);
   }
 
   function editar(cliente: Cliente) {
@@ -106,6 +182,7 @@ export default function ClientesPage() {
 
     setEditando(id);
     setForm(resto);
+    setMarketing(Boolean((cliente as Cliente & { marketing_opt_in?: boolean }).marketing_opt_in));
     setErro("");
     setAviso("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -152,6 +229,7 @@ export default function ClientesPage() {
 
   return (
     <section className="space-y-6">
+      <Aniversariantes />
       <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">
           {editando ? "Editar cliente" : "Novo cliente"}
@@ -210,6 +288,21 @@ export default function ClientesPage() {
                 className={classeInput + " w-full"}
               />
             </Campo>
+
+            <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={marketing}
+                onChange={(evento) => setMarketing(evento.target.checked)}
+                className="mt-1 h-4 w-4"
+              />
+              <span className="text-sm text-slate-600">
+                <strong className="block font-semibold text-slate-800">
+                  Aceita receber promoções e novidades
+                </strong>
+                Consentimento registrado com data e hora. O cliente pode sair quando quiser.
+              </span>
+            </label>
           </div>
 
           <p className="text-sm font-semibold text-slate-700">Endereço</p>
@@ -219,12 +312,21 @@ export default function ClientesPage() {
               <input
                 inputMode="numeric"
                 value={form.cep}
-                onChange={(evento) =>
-                  alterar("cep", formatarCep(evento.target.value))
-                }
+                onChange={(evento) => {
+                  const formatado = formatarCep(evento.target.value);
+
+                  alterar("cep", formatado);
+                  consultarCep(formatado);
+                }}
                 placeholder="00000-000"
                 className={classeInput + " w-full"}
               />
+              {buscandoCep ? (
+                <p className="mt-1 text-xs text-slate-500">Buscando endereço...</p>
+              ) : null}
+              {avisoCep ? (
+                <p className="mt-1 text-xs text-amber-700">{avisoCep}</p>
+              ) : null}
             </Campo>
             <Campo rotulo="Rua">
               <input
@@ -294,9 +396,14 @@ export default function ClientesPage() {
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"
-              className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700"
+              disabled={salvandoCliente}
+              className="rounded-xl bg-purple-600 px-5 py-3 font-semibold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {editando ? "Salvar alterações" : "Cadastrar cliente"}
+              {salvandoCliente
+                ? "Salvando..."
+                : editando
+                  ? "Salvar alterações"
+                  : "Cadastrar cliente"}
             </button>
             {editando ? (
               <button
@@ -352,6 +459,13 @@ export default function ClientesPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    onClick={() => setHistorico({ id: cliente.id, nome: cliente.nome })}
+                    className="rounded-xl bg-purple-50 px-3 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-100"
+                  >
+                    Histórico
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => editar(cliente)}
                     className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
                   >
@@ -370,6 +484,9 @@ export default function ClientesPage() {
           </div>
         )}
       </div>
+      {historico ? (
+        <HistoricoCliente cliente={historico} aoFechar={() => setHistorico(null)} />
+      ) : null}
     </section>
   );
 }

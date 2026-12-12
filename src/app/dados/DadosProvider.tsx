@@ -134,6 +134,10 @@ function useLogicaDados() {
   const [cliente, setCliente] = useState("");
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("Pix");
   const [desconto, setDesconto] = useState(0);
+  const [cashbackDisponivel, setCashbackDisponivel] = useState(0);
+  const [usarCashback, setUsarCashback] = useState(false);
+  const [cashbackValor, setCashbackValor] = useState(0);
+  const [consultandoCashback, setConsultandoCashback] = useState(false);
   const [erroPdv, setErroPdv] = useState("");
   const [cupomAberto, setCupomAberto] = useState<Cupom | null>(null);
   const [copiandoImagem, setCopiandoImagem] = useState(false);
@@ -2398,6 +2402,48 @@ function useLogicaDados() {
     setCarrinho((atual) => atual.filter((_, posicao) => posicao !== indice));
   }
 
+  async function consultarCashback() {
+    if (!cliente.trim()) {
+      setErroPdv("Informe o cliente para consultar o cashback.");
+      return;
+    }
+
+    setConsultandoCashback(true);
+    setErroPdv("");
+
+    try {
+      const resposta = await fetch(
+        "/api/v1/customers/cashback?nome=" + encodeURIComponent(cliente.trim()),
+        { cache: "no-store" },
+      );
+      const dados = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) {
+        throw new Error(dados?.message ?? "Não foi possível consultar o cashback.");
+      }
+
+      const saldo = Number(dados?.saldo ?? 0);
+
+      setCashbackDisponivel(saldo);
+
+      if (saldo <= 0) {
+        setUsarCashback(false);
+        setCashbackValor(0);
+        setErroPdv("Este cliente não tem cashback disponível.");
+        return;
+      }
+
+      setUsarCashback(true);
+      setCashbackValor(Number(Math.min(saldo, totalCarrinho).toFixed(2)));
+    } catch (erro) {
+      setErroPdv(
+        erro instanceof Error ? erro.message : "Não foi possível consultar o cashback.",
+      );
+    } finally {
+      setConsultandoCashback(false);
+    }
+  }
+
   async function finalizarVenda() {
     setErroPdv("");
 
@@ -2410,6 +2456,16 @@ function useLogicaDados() {
 
     if (config.comercial.exigirCliente && !cliente.trim()) {
       setErroPdv("Informe o nome do cliente para finalizar a venda.");
+      return;
+    }
+
+    const cashbackAplicado = usarCashback
+      ? Number(Math.min(cashbackValor, cashbackDisponivel, totalCarrinho).toFixed(2))
+      : 0;
+    const restantePagamento = Number((totalCarrinho - cashbackAplicado).toFixed(2));
+
+    if (cashbackAplicado > 0 && cashbackAplicado > cashbackDisponivel + 0.001) {
+      setErroPdv("Saldo de cashback insuficiente.");
       return;
     }
 
@@ -2465,9 +2521,15 @@ function useLogicaDados() {
           customerName: cliente.trim() || null,
           discount: Number(descontoAplicado.toFixed(2)),
           items: itens,
-          payments: [
-            { method: formaPagamento, amount: Number(totalCarrinho.toFixed(2)) },
-          ],
+          payments:
+            cashbackAplicado > 0
+              ? [
+                  { method: "Cashback", amount: cashbackAplicado },
+                  ...(restantePagamento > 0
+                    ? [{ method: formaPagamento, amount: restantePagamento }]
+                    : []),
+                ]
+              : [{ method: formaPagamento, amount: Number(totalCarrinho.toFixed(2)) }],
         }),
       });
 
@@ -2496,6 +2558,9 @@ function useLogicaDados() {
       setCarrinho([]);
       setCliente("");
       setDesconto(0);
+      setUsarCashback(false);
+      setCashbackValor(0);
+      setCashbackDisponivel(0);
       setFormaPagamento(config.comercial.formaPagamentoPadrao);
       chaveVenda.current = "";
     } catch (erro) {
@@ -2703,6 +2768,13 @@ function useLogicaDados() {
     setFormaPagamento,
     desconto,
     setDesconto,
+    cashbackDisponivel,
+    usarCashback,
+    setUsarCashback,
+    cashbackValor,
+    setCashbackValor,
+    consultandoCashback,
+    consultarCashback,
     erroPdv,
     setErroPdv,
     cupomAberto,

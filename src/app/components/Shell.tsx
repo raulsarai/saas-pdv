@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { classeInput } from "../lib/dominio";
 import { Miniatura, CupomVisual } from "./ui";
+import ImpressaoCupom from "./ImpressaoCupom";
 import { useDados } from "../dados/DadosProvider";
 
 const grupos = [
@@ -246,6 +247,8 @@ export default function Shell({ children }: { children: ReactNode }) {
             <div className="max-h-[65vh] overflow-auto rounded-2xl border border-slate-300 bg-white py-2">
               <CupomVisual cupom={cupomAberto} config={config} />
             </div>
+
+            <ImpressaoCupom cupom={cupomAberto} config={config} />
 
             {avisoCupom ? (
               <p

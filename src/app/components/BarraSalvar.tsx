@@ -77,17 +77,17 @@ export default function BarraSalvar() {
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-4">
-      <div className="flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-orange-200 bg-white px-5 py-3 shadow-2xl">
+      <div className="flex w-full max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-purple-200 bg-white px-5 py-3 shadow-2xl">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-slate-900">Alterações não salvas</p>
           <p className="truncate text-xs text-slate-600">{pendencias.join(", ")}</p>
-          {erro ? <p className="text-xs font-medium text-red-600">{erro}</p> : null}
+          {erro ? <p className="text-xs font-medium text-rose-600">{erro}</p> : null}
         </div>
         <button
           type="button"
           onClick={descartar}
           disabled={salvando}
-          className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
+          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
         >
           Descartar
         </button>
@@ -95,7 +95,7 @@ export default function BarraSalvar() {
           type="button"
           onClick={salvar}
           disabled={salvando}
-          className="rounded-xl bg-orange-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="rounded-xl bg-purple-600 hover:bg-purple-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {salvando ? "Salvando..." : "Salvar alterações"}
         </button>

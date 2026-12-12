@@ -55,10 +55,12 @@ export function Miniatura({
   src,
   nome,
   className = "h-10 w-10",
+  encaixe = "cover",
 }: {
   src: string;
   nome: string;
   className?: string;
+  encaixe?: "cover" | "contain";
 }) {
   const arredondado = className.includes("rounded") ? "" : "rounded-lg";
 
@@ -67,7 +69,9 @@ export function Miniatura({
       <img
         src={src}
         alt={nome}
-        className={`${className} ${arredondado} shrink-0 object-cover`}
+        className={`${className} ${arredondado} shrink-0 ${
+          encaixe === "contain" ? "bg-white object-contain" : "object-cover"
+        }`}
       />
     );
   }

@@ -391,6 +391,7 @@ export default function PaginaPdv() {
                       src={imagemDoProduto(item)}
                       nome={item.nome}
                       className="h-28 w-full rounded-none text-3xl"
+                      encaixe="contain"
                     />
                     <div className="min-h-0 min-w-0 overflow-hidden p-3">
                       <p className="truncate text-sm font-semibold text-slate-800">

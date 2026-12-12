@@ -189,7 +189,7 @@ export default function PaginaCategorias() {
                 />
               </Campo>
 
-              <ImagemUpload
+              <ImagemUpload recorte
                 valor={novaCategoria.imagem}
                 aoAlterar={(imagem) =>
                   setNovaCategoria({ ...novaCategoria, imagem })
@@ -301,7 +301,7 @@ export default function PaginaCategorias() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <ImagemUpload
+                    <ImagemUpload recorte
                       valor={categoria.imagem}
                       aoAlterar={(imagem) =>
                         alterarImagemCategoria(categoria.id, imagem)
@@ -426,7 +426,7 @@ export default function PaginaCategorias() {
                                 aria-label={"Selecionar " + sub.nome}
                                 className="h-4 w-4 shrink-0 accent-purple-600"
                               />
-                              <ImagemUpload
+                              <ImagemUpload recorte
                                 valor={sub.imagem}
                                 aoAlterar={(imagem) =>
                                   alterarImagemSubcategoria(
@@ -504,7 +504,7 @@ export default function PaginaCategorias() {
                       placeholder="Ex.: Correntes"
                     />
 
-                    <ImagemUpload
+                    <ImagemUpload recorte
                       valor={rascunho.imagem}
                       aoAlterar={(imagem) =>
                         setRascunhoSub((atual) => ({

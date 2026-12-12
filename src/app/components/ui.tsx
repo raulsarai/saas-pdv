@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Atributo, Cupom, ItemBarra, brl, classeInput, lerImagem, Configuracoes } from "../lib/dominio";
+import EditorRecorte from "./EditorRecorte";
 
 export function Campo({
   rotulo,
@@ -80,20 +81,47 @@ export function Miniatura({
   );
 }
 
+function lerComoDataUrl(arquivo: File) {
+  return new Promise<string>((resolve, reject) => {
+    const leitor = new FileReader();
+
+    leitor.onload = () => resolve(String(leitor.result));
+    leitor.onerror = () => reject(new Error("Falha na leitura"));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
 export function ImagemUpload({
   valor,
   aoAlterar,
   desabilitado = false,
   tamanho = "h-20 w-20",
   compacto = false,
+  recorte = false,
+  proporcao = 1,
 }: {
   valor: string;
   aoAlterar: (valor: string) => void;
   desabilitado?: boolean;
   tamanho?: string;
   compacto?: boolean;
+  recorte?: boolean;
+  proporcao?: number;
 }) {
   const [erro, setErro] = useState("");
+  const [editor, setEditor] = useState<string | null>(null);
+
+  const modal = editor ? (
+    <EditorRecorte
+      origem={editor}
+      proporcao={proporcao}
+      aoCancelar={() => setEditor(null)}
+      aoConfirmar={(imagem) => {
+        aoAlterar(imagem);
+        setEditor(null);
+      }}
+    />
+  ) : null;
 
   async function selecionar(evento: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = evento.target.files?.[0];
@@ -103,7 +131,8 @@ export function ImagemUpload({
 
     try {
       setErro("");
-      aoAlterar(await lerImagem(arquivo));
+      if (recorte) setEditor(await lerComoDataUrl(arquivo));
+      else aoAlterar(await lerImagem(arquivo));
     } catch {
       setErro("Imagem inválida.");
     }
@@ -140,6 +169,18 @@ export function ImagemUpload({
           />
         </label>
 
+        {valor && !desabilitado && recorte ? (
+          <button
+            type="button"
+            title="Ajustar enquadramento"
+            aria-label="Ajustar enquadramento"
+            onClick={() => setEditor(valor)}
+            className="absolute -left-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-white text-[10px] font-bold text-purple-700 shadow ring-1 ring-slate-200 group-hover:flex"
+          >
+            ✎
+          </button>
+        ) : null}
+
         {valor && !desabilitado ? (
           <button
             type="button"
@@ -157,6 +198,8 @@ export function ImagemUpload({
             {erro}
           </span>
         ) : null}
+
+        {modal}
       </div>
     );
   }
@@ -195,6 +238,16 @@ export function ImagemUpload({
           />
         </label>
 
+        {valor && !desabilitado && recorte ? (
+          <button
+            type="button"
+            onClick={() => setEditor(valor)}
+            className="rounded-lg bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100"
+          >
+            Ajustar enquadramento
+          </button>
+        ) : null}
+
         {valor && !desabilitado ? (
           <button
             type="button"
@@ -206,6 +259,7 @@ export function ImagemUpload({
         ) : null}
 
         {erro ? <span className="text-xs text-rose-600">{erro}</span> : null}
+        {modal}
       </div>
     </div>
   );

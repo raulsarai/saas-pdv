@@ -265,7 +265,7 @@ export default function PaginaProdutos() {
                     Sem imagem própria, o produto usa a da subcategoria ou
                     da categoria.
                   </p>
-                  <ImagemUpload
+                  <ImagemUpload recorte
                     valor={produto.imagem}
                     desabilitado={!ativo("imagem")}
                     aoAlterar={(imagem) =>

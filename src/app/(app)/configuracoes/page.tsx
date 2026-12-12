@@ -18,6 +18,7 @@ import {
 import { Campo, Caixa, ImagemUpload, CupomVisual } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import ConfiguracaoLogin from "../../components/ConfiguracaoLogin";
+import ConfiguracaoImpressora from "../../components/ConfiguracaoImpressora";
 import { useDados } from "../../dados/DadosProvider";
 import { salvarSecaoConfig, useEstadoConfig } from "../../lib/useConfigSecoes";
 
@@ -66,6 +67,7 @@ export default function PaginaConfiguracoes() {
                 ["comercial", "Regras comerciais"],
                 ["cupom", "Cupom"],
                 ["login", "Tela de login"],
+                ["impressora", "Impressora"],
                 ["aparencia", "Aparência"],
                 ["dados", "Dados e backup"],
               ] as const
@@ -127,6 +129,10 @@ export default function PaginaConfiguracoes() {
             </div>
           ) : null}
         </div>
+
+        {secaoConfig === "impressora" ? (
+          <ConfiguracaoImpressora />
+        ) : null}
 
         {secaoConfig === "empresa" ? (
           <div className="grid items-start gap-6 xl:grid-cols-2">

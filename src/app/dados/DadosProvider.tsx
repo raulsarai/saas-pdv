@@ -85,7 +85,7 @@ function useLogicaDados() {
   const [buscaFornecedor, setBuscaFornecedor] = useState("");
   const [config, setConfig] = useState<Configuracoes>(configuracoesPadrao);
   const [secaoConfig, setSecaoConfig] = useState<
-    "empresa" | "comercial" | "cupom" | "aparencia" | "login" | "dados"
+    "empresa" | "comercial" | "cupom" | "aparencia" | "login" | "dados" | "impressora"
   >("empresa");
   const [mensagemDados, setMensagemDados] = useState("");
   const [modoCaixa, setModoCaixa] = useState(false);

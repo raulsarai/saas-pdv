@@ -19,6 +19,7 @@ const grupos = [
       { href: "/fidelidade", label: "Fidelidade" },
       { href: "/comissoes", label: "Comissões" },
       { href: "/relatorios", label: "Relatórios" },
+      { href: "/relatorios/promocoes", label: "Promoções" },
     ],
   },
   {
@@ -29,6 +30,7 @@ const grupos = [
       { href: "/insumos", label: "Insumos" },
       { href: "/fornecedores", label: "Fornecedores" },
       { href: "/compras", label: "Compras" },
+      { href: "/promocoes", label: "Promoções" },
     ],
   },
   {

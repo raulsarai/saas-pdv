@@ -196,17 +196,107 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
     })
   );
 
-  const subtotal = input.items.reduce((acc, item) => {
+  const promoPorItem = new Map<
+    string,
+    { preco: number; original: number; promotion_id: string | null; nome: string | null; max_por_venda: number }
+  >();
+
+  for (const item of input.items) {
+    const chave = `${item.variant_id}|${item.modality}`;
+
+    if (promoPorItem.has(chave)) continue;
+
     const prod = priceMap.get(item.variant_id);
+
     if (!prod) {
+      throw new ApiError(404, 'VARIANT_NOT_FOUND', `Variação ${item.variant_id} não encontrada.`);
+    }
+
+    const basePrice =
+      item.modality === 'atacado' ? Number(prod.wholesale_price) : Number(prod.retail_price);
+
+    const { data: promo, error: erroPromo } = await ctx.supabase.rpc('preco_promocional', {
+      p_variant_id: item.variant_id,
+      p_preco_base: basePrice,
+    });
+
+    if (erroPromo) {
+      throw new ApiError(400, 'PRICING_FAILED', erroPromo.message);
+    }
+
+    promoPorItem.set(chave, {
+      preco: Number(promo?.preco ?? basePrice),
+      original: Number(promo?.preco_original ?? basePrice),
+      promotion_id: promo?.promotion_id ?? null,
+      nome: promo?.nome ?? null,
+      max_por_venda: Number(promo?.max_por_venda ?? 0),
+    });
+  }
+
+  const itensFinalize = input.items.map((item) => {
+    const promo = promoPorItem.get(`${item.variant_id}|${item.modality}`);
+
+    if (!promo?.promotion_id) return item;
+
+    return { ...item, unit_price: promo.preco };
+  });
+
+  const temPromocao = [...promoPorItem.values()].some((item) => item.promotion_id);
+
+  const quantidadePorPromocao = new Map<string, number>();
+
+  for (const item of input.items) {
+    const promo = promoPorItem.get(`${item.variant_id}|${item.modality}`);
+
+    if (!promo?.promotion_id) continue;
+
+    quantidadePorPromocao.set(
+      promo.promotion_id,
+      (quantidadePorPromocao.get(promo.promotion_id) ?? 0) + item.quantity,
+    );
+  }
+
+  for (const [promotionId, quantidade] of quantidadePorPromocao) {
+    const promo = [...promoPorItem.values()].find((item) => item.promotion_id === promotionId);
+
+    if (promo && promo.max_por_venda > 0 && quantidade > promo.max_por_venda) {
+      throw new ApiError(
+        422,
+        'LIMITE_PROMOCAO',
+        `A promoção "${promo.nome}" permite no máximo ${promo.max_por_venda} unidade(s) por venda.`
+      );
+    }
+  }
+
+  const subtotal = input.items.reduce((acc, item) => {
+    const promo = promoPorItem.get(`${item.variant_id}|${item.modality}`);
+    const prod = priceMap.get(item.variant_id);
+    if (!prod || !promo) {
       throw new ApiError(404, 'VARIANT_NOT_FOUND', `Variação ${item.variant_id} não encontrada.`);
     }
     const basePrice =
       item.modality === 'atacado' ? Number(prod.wholesale_price) : Number(prod.retail_price);
-    const effectivePrice =
+    const digitado =
       ctx.role !== 'cashier' && item.unit_price !== undefined ? item.unit_price : basePrice;
+    const effectivePrice = promo.promotion_id ? promo.preco : digitado;
     return acc + effectivePrice * item.quantity;
   }, 0);
+
+  if (temPromocao && input.discount > 0) {
+    throw new ApiError(
+      422,
+      'PROMO_EXCLUSIVE_DISCOUNT',
+      'Esta venda tem promoção. Desconto manual não pode ser aplicado junto.'
+    );
+  }
+
+  if (temPromocao && input.payments.some((p) => p.method.toLowerCase() === 'cashback')) {
+    throw new ApiError(
+      422,
+      'PROMO_EXCLUSIVE_CASHBACK',
+      'Cashback não pode ser usado junto com promoção.'
+    );
+  }
 
   const maxDiscount = subtotal * ((settings?.max_pdv_discount_pct ?? 100) / 100);
   if (input.discount > maxDiscount + 0.01) {
@@ -237,12 +327,37 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
     p_idempotency_key: input.idempotencyKey,
     p_customer_name: input.customerName ?? null,
     p_discount: input.discount,
-    p_items: input.items,
+    p_items: itensFinalize,
     p_payments: input.payments,
   });
 
   if (error) {
     throw new ApiError(400, 'SALE_FAILED', error.message);
+  }
+
+  const { data: linhas } = await ctx.supabase
+    .from('sale_items')
+    .select('id, line_no')
+    .eq('sale_id', saleId as string)
+    .order('line_no', { ascending: true });
+
+  const linhasGravadas = (linhas ?? []) as { id: string; line_no: number }[];
+
+  for (let indice = 0; indice < itensFinalize.length; indice += 1) {
+    const item = itensFinalize[indice];
+    const promo = promoPorItem.get(`${item.variant_id}|${item.modality}`);
+    const linha = linhasGravadas[indice];
+
+    if (!promo?.promotion_id || !linha) continue;
+
+    await ctx.supabase
+      .from('sale_items')
+      .update({
+        promotion_id: promo.promotion_id,
+        preco_original: promo.original,
+        desconto_promocional: Number(((promo.original - promo.preco) * item.quantity).toFixed(2)),
+      })
+      .eq('id', linha.id);
   }
 
   if (caixaAberto?.id) {

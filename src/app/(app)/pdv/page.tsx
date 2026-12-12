@@ -13,7 +13,7 @@ import type { FormaPagamento, Modalidade, Produto } from "../../lib/dominio";
 import { BotaoExcluir, Campo, Miniatura } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
-import ListaClientes from "../componentes/ListaClientes";
+import SelectBusca from "../../components/SelectBusca";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
 
 export default function PaginaPdv() {
@@ -37,11 +37,15 @@ export default function PaginaPdv() {
     setErroPdv,
     cliente,
     setCliente,
+    clientes,
     formaPagamento,
     setFormaPagamento,
     desconto,
     setDesconto,
     cashbackDisponivel,
+    promocaoAtiva,
+    economiaPromocao,
+    precoComPromocao,
     usarCashback,
     setUsarCashback,
     cashbackValor,
@@ -71,6 +75,12 @@ export default function PaginaPdv() {
   const modalidade = itemPdv.modalidade;
   const produtoModal = produtoVariacao;
   const totalUnidades = carrinho.reduce((soma, item) => soma + item.quantidade, 0);
+  const opcoesClientes: { valor: string; rotulo: string }[] = (
+    (clientes ?? []) as unknown as { nome?: string; telefone?: string }[]
+  ).map((item) => ({
+    valor: item.nome ?? "",
+    rotulo: item.telefone ? (item.nome ?? "") + " · " + item.telefone : (item.nome ?? ""),
+  }));
   const subcategoriasComProdutos = new Set(
     produtos.map((item) => item.subcategoriaId).filter(Boolean),
   );
@@ -307,6 +317,21 @@ export default function PaginaPdv() {
                 Todas
               </button>
 
+              <button
+                type="button"
+                onClick={() => {
+                  setFiltroCategoria("__promocoes");
+                  setFiltroSub("");
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  filtroCategoria === "__promocoes"
+                    ? "border-emerald-500 bg-emerald-600 text-white"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                }`}
+              >
+                Promoções
+              </button>
+
               {categorias.map((categoria) => (
                 <button
                   key={categoria.id}
@@ -397,7 +422,7 @@ export default function PaginaPdv() {
                     <Miniatura
                       src={imagemDoProduto(item)}
                       nome={item.nome}
-                      className="h-28 w-full rounded-none text-3xl"
+                      className="h-24 w-full shrink-0 rounded-none text-3xl"
                       encaixe="contain"
                     />
                     <div className="min-h-0 min-w-0 overflow-hidden p-3">
@@ -409,9 +434,29 @@ export default function PaginaPdv() {
                           ? nomeCategoria(item.categoriaId)
                           : "Sem categoria"}
                       </p>
-                      <p className="mt-1 text-base font-bold text-purple-700">
-                        {brl.format(precoProduto(item, modalidade))}
-                      </p>
+                      {(() => {
+                        const preco = precoComPromocao(item, modalidade);
+
+                        return (
+                          <>
+                            {preco.promo ? (
+                              <span className="mt-1 inline-block max-w-full truncate whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 align-top text-[9px] font-bold uppercase leading-tight text-emerald-800">
+                                {preco.promo.nome}
+                              </span>
+                            ) : null}
+                            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                              <span className="text-sm font-bold text-purple-700">
+                                {brl.format(preco.preco)}
+                              </span>
+                              {preco.promo ? (
+                                <span className="text-[10px] font-medium text-slate-400 line-through">
+                                  {brl.format(preco.original)}
+                                </span>
+                              ) : null}
+                            </div>
+                          </>
+                        );
+                      })()}
                       <p
                         className={`text-xs ${
                           semEstoque ? "text-rose-600" : "text-slate-500"
@@ -525,9 +570,25 @@ export default function PaginaPdv() {
                         />
                       </div>
 
-                      <span className="w-20 text-right text-sm font-bold text-slate-900">
-                        {brl.format(item.quantidade * item.precoPraticado)}
-                      </span>
+                      {(() => {
+                        const preco = produtoItem
+                          ? precoComPromocao(produtoItem, item.modalidade)
+                          : { preco: item.precoPraticado, original: item.precoPraticado, promo: null };
+                        const unitario = preco.promo ? preco.preco : item.precoPraticado;
+
+                        return (
+                          <div className="w-24 text-right">
+                            {preco.promo ? (
+                              <p className="text-[10px] text-slate-400 line-through">
+                                {brl.format(preco.original * item.quantidade)}
+                              </p>
+                            ) : null}
+                            <p className="text-sm font-bold text-slate-900">
+                              {brl.format(unitario * item.quantidade)}
+                            </p>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -536,25 +597,24 @@ export default function PaginaPdv() {
           </div>
 
           <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="grid items-start gap-3 sm:grid-cols-2">
               <Campo rotulo="Cliente (opcional)">
-                <input
-                  list="clientes-cadastrados"
-                  value={cliente}
-                  onChange={(evento) => setCliente(evento.target.value)}
-                  className={classeInput}
-                  placeholder="Ex.: Maria Silva"
+                <SelectBusca
+                  valor={cliente}
+                  aoAlterar={setCliente}
+                  opcoes={opcoesClientes}
+                  placeholder="Buscar cliente por nome"
+                  limpavel
                 />
-                <ListaClientes />
               </Campo>
 
               <Campo rotulo="Cashback">
-                <div className="flex gap-2">
+                <div className="flex h-11 items-center gap-2">
                   <button
                     type="button"
                     onClick={consultarCashback}
-                    disabled={consultandoCashback || !cliente.trim()}
-                    className="flex-1 rounded-xl bg-purple-100 px-3 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-200 disabled:opacity-50"
+                    disabled={consultandoCashback || !cliente.trim() || promocaoAtiva}
+                    className="h-11 flex-1 rounded-xl bg-purple-100 px-3 text-sm font-semibold text-purple-800 hover:bg-purple-200 disabled:opacity-50"
                   >
                     {consultandoCashback ? "Consultando..." : "Consultar saldo"}
                   </button>
@@ -577,46 +637,51 @@ export default function PaginaPdv() {
                     </label>
                   ) : null}
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-500">
                   Disponível: {brl.format(cashbackDisponivel)}
                   {usarCashback && cashbackValor > 0
                     ? ` · Abatendo ${brl.format(Math.min(cashbackValor, cashbackDisponivel, totalCarrinho))}`
                     : ""}
                 </p>
               </Campo>
-
-              <Campo rotulo="Pagamento">
-                <select
-                  value={formaPagamento}
-                  onChange={(evento) =>
-                    setFormaPagamento(evento.target.value as FormaPagamento)
-                  }
-                  className={classeInput}
-                >
-                  {formasPagamento
-                    .filter((item) => config.comercial.formasAtivas[item] !== false)
-                    .map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                </select>
-              </Campo>
             </div>
 
-            <Campo
-              rotulo={
-                config.comercial.descontoMaximo < 100
-                  ? `Desconto (R$) - máx. ${config.comercial.descontoMaximo}%`
-                  : "Desconto (R$)"
-              }
-            >
-              <CampoNumero
-                valor={desconto}
-                aoAlterar={setDesconto}
+            <Campo rotulo="Pagamento">
+              <select
+                value={formaPagamento}
+                onChange={(evento) =>
+                  setFormaPagamento(evento.target.value as FormaPagamento)
+                }
                 className={classeInput}
-              />
+              >
+                {formasPagamento
+                  .filter((item) => config.comercial.formasAtivas[item] !== false)
+                  .map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+              </select>
             </Campo>
+            {promocaoAtiva ? (
+              <p className="rounded-xl bg-purple-50 px-4 py-2 text-sm text-purple-800">
+                Promoção aplicada. Desconto manual e cashback ficam indisponíveis nesta venda.
+              </p>
+            ) : (
+              <Campo
+                rotulo={
+                  config.comercial.descontoMaximo < 100
+                    ? `Desconto (R$) - máx. ${config.comercial.descontoMaximo}%`
+                    : "Desconto (R$)"
+                }
+              >
+                <CampoNumero
+                  valor={desconto}
+                  aoAlterar={setDesconto}
+                  className={classeInput}
+                />
+              </Campo>
+            )}
 
             <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
               <div className="flex justify-between">
@@ -633,6 +698,12 @@ export default function PaginaPdv() {
                   <span>
                     -{brl.format(Math.min(cashbackValor, cashbackDisponivel, totalCarrinho))}
                   </span>
+                </div>
+              ) : null}
+              {promocaoAtiva && economiaPromocao > 0 ? (
+                <div className="mt-1 flex justify-between text-emerald-700">
+                  <span>Economia em promoções</span>
+                  <span>-{brl.format(economiaPromocao)}</span>
                 </div>
               ) : null}
               <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-xl font-bold text-slate-900">

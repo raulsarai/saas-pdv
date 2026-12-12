@@ -131,6 +131,7 @@ function useLogicaDados() {
     precoPraticado: 0,
   });
   const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [clientes, setClientes] = useState<{ id: string; nome: string; telefone: string }[]>([]);
   const [cliente, setCliente] = useState("");
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("Pix");
   const [desconto, setDesconto] = useState(0);
@@ -138,6 +139,14 @@ function useLogicaDados() {
   const [usarCashback, setUsarCashback] = useState(false);
   const [cashbackValor, setCashbackValor] = useState(0);
   const [consultandoCashback, setConsultandoCashback] = useState(false);
+  const [promocoesVitrine, setPromocoesVitrine] = useState<
+    { id: string; nome: string; tipo: "percentual" | "preco_fixo"; valor: number; preco_minimo: number; produto_id: string }[]
+  >([]);
+  const [cotacao, setCotacao] = useState<{
+    subtotal: number;
+    economia: number;
+    temPromocao: boolean;
+  } | null>(null);
   const [erroPdv, setErroPdv] = useState("");
   const [cupomAberto, setCupomAberto] = useState<Cupom | null>(null);
   const [copiandoImagem, setCopiandoImagem] = useState(false);
@@ -1083,7 +1092,131 @@ function useLogicaDados() {
     return imagemSub || imagemCategoria(item.categoriaId);
   }
 
-  const subtotalCarrinho = useMemo(
+  useEffect(() => {
+    let cancelado = false;
+
+    fetch("/api/v1/customers", { cache: "no-store" })
+      .then((resposta) => (resposta.ok ? resposta.json() : null))
+      .then((dados) => {
+        if (cancelado || !dados) return;
+
+        const lista = Array.isArray(dados)
+          ? dados
+          : Array.isArray(dados.clientes)
+            ? dados.clientes
+            : [];
+
+        setClientes(
+          lista.map((item: { id: string; nome?: string; name?: string; telefone?: string; phone?: string }) => ({
+            id: item.id,
+            nome: item.nome ?? item.name ?? "",
+            telefone: item.telefone ?? item.phone ?? "",
+          })),
+        );
+      })
+      .catch(() => null);
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    fetch("/api/v1/pricing/promotions", { cache: "no-store" })
+      .then((resposta) => (resposta.ok ? resposta.json() : null))
+      .then((dados) => {
+        if (!cancelado && Array.isArray(dados?.promocoes)) {
+          setPromocoesVitrine(dados.promocoes);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  function promocaoDoProduto(produtoId: string) {
+    return promocoesVitrine.find((item) => item.produto_id === produtoId) ?? null;
+  }
+
+  function precoComPromocao(
+    produtoItem: Produto,
+    modalidade: Modalidade,
+  ): { preco: number; original: number; promo: { nome: string } | null } {
+    const base = precoProduto(produtoItem, modalidade);
+    const candidatas = promocoesVitrine.filter((item) => item.produto_id === produtoItem.id);
+
+    let melhorPromocao: (typeof candidatas)[number] | null = null;
+    let melhorPreco = base;
+
+    candidatas.forEach((promo) => {
+      const preco =
+        promo.tipo === "percentual"
+          ? Number((base * (1 - promo.valor / 100)).toFixed(2))
+          : Number(promo.valor.toFixed(2));
+
+      if (preco >= promo.preco_minimo && preco < melhorPreco) {
+        melhorPreco = preco;
+        melhorPromocao = promo;
+      }
+    });
+
+    if (!melhorPromocao || melhorPreco >= base) {
+      return { preco: base, original: base, promo: null };
+    }
+
+    return { preco: melhorPreco, original: base, promo: melhorPromocao };
+  }
+
+  useEffect(() => {
+    if (carrinho.length === 0) {
+      setCotacao(null);
+      return;
+    }
+
+    let cancelado = false;
+
+    async function cotar() {
+      try {
+        const resposta = await fetch("/api/v1/pricing/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: carrinho.map((item) => ({
+              variant_id: item.varianteId,
+              modality: item.modalidade,
+              quantity: item.quantidade,
+            })),
+          }),
+        });
+
+        if (!resposta.ok) return;
+
+        const dados = await resposta.json();
+
+        if (!cancelado) {
+          setCotacao({
+            subtotal: Number(dados.subtotal ?? 0),
+            economia: Number(dados.economia ?? 0),
+            temPromocao: Boolean(dados.temPromocao),
+          });
+        }
+      } catch {
+        // mantém o cálculo local
+      }
+    }
+
+    cotar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carrinho]);
+
+  const subtotalLocal = useMemo(
     () =>
       carrinho.reduce(
         (soma, item) => soma + item.quantidade * item.precoPraticado,
@@ -1092,10 +1225,12 @@ function useLogicaDados() {
     [carrinho],
   );
 
-  const descontoAplicado = Math.min(
-    desconto,
-    subtotalCarrinho * (config.comercial.descontoMaximo / 100),
-  );
+  const subtotalCarrinho = cotacao ? cotacao.subtotal : subtotalLocal;
+  const promocaoAtiva = Boolean(cotacao?.temPromocao);
+  const economiaPromocao = cotacao?.economia ?? 0;
+  const descontoAplicado = promocaoAtiva
+    ? 0
+    : Math.min(desconto, subtotalCarrinho * (config.comercial.descontoMaximo / 100));
   const totalCarrinho = subtotalCarrinho - descontoAplicado;
 
   const inicioPeriodo = useMemo(() => {
@@ -1417,7 +1552,11 @@ function useLogicaDados() {
     const termo = busca.trim().toLowerCase();
 
     return produtos.filter((item) => {
-      if (filtroCategoria && item.categoriaId !== filtroCategoria) return false;
+      if (filtroCategoria === "__promocoes") {
+        if (!promocaoDoProduto(item.id)) return false;
+      } else if (filtroCategoria && item.categoriaId !== filtroCategoria) {
+        return false;
+      }
       if (filtroSub && item.subcategoriaId !== filtroSub) return false;
 
       if (!termo) return true;
@@ -2459,6 +2598,11 @@ function useLogicaDados() {
       return;
     }
 
+    if (promocaoAtiva && usarCashback) {
+      setErroPdv("Cashback não pode ser usado junto com promoção.");
+      return;
+    }
+
     const cashbackAplicado = usarCashback
       ? Number(Math.min(cashbackValor, cashbackDisponivel, totalCarrinho).toFixed(2))
       : 0;
@@ -2764,11 +2908,16 @@ function useLogicaDados() {
     setCarrinho,
     cliente,
     setCliente,
+    clientes,
     formaPagamento,
     setFormaPagamento,
     desconto,
     setDesconto,
     cashbackDisponivel,
+    promocaoAtiva,
+    economiaPromocao,
+    promocaoDoProduto,
+    precoComPromocao,
     usarCashback,
     setUsarCashback,
     cashbackValor,

@@ -366,7 +366,7 @@ export default function PaginaPdv() {
                 : "Nenhum produto encontrado."}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid max-h-[calc(3*14rem+1.5rem)] auto-rows-[14rem] grid-cols-2 gap-3 overflow-y-auto pr-1 md:grid-cols-3 2xl:grid-cols-4">
               {produtosFiltrados.map((item) => {
                 const estoque = estoqueTotal(item);
                 const semEstoque = estoque <= 0;
@@ -381,7 +381,7 @@ export default function PaginaPdv() {
                     type="button"
                     disabled={semEstoque}
                     onClick={() => aoClicarProduto(item)}
-                    className={`flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition ${
+                    className={`flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition ${
                       semEstoque
                         ? "cursor-not-allowed opacity-50"
                         : "hover:border-purple-300 hover:shadow-md"
@@ -392,7 +392,7 @@ export default function PaginaPdv() {
                       nome={item.nome}
                       className="h-28 w-full rounded-none text-3xl"
                     />
-                    <div className="min-w-0 p-3">
+                    <div className="min-h-0 min-w-0 overflow-hidden p-3">
                       <p className="truncate text-sm font-semibold text-slate-800">
                         {item.nome}
                       </p>

@@ -27,6 +27,7 @@ const grupos = [
       { href: "/categorias", label: "Categorias" },
       { href: "/insumos", label: "Insumos" },
       { href: "/fornecedores", label: "Fornecedores" },
+      { href: "/compras", label: "Compras" },
     ],
   },
   {

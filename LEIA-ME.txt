@@ -1,0 +1,17 @@
+Correcao do titulo da aba no catalogo
+====================================
+
+1. Aplique o script:
+   python3 aplicar-correcao-titulo.py
+
+2. Abra o arquivo de exemplo e copie o bloco generateMetadata
+   para o topo de src/app/catalogo/[endereco]/page.tsx.
+
+3. Confira os nomes das colunas (nome_exibicao, nome) no seu banco.
+
+4. Rode:
+   npm run build
+
+Se ainda aparecer o nome da outra loja, a origem e o /api/marca
+devolvendo uma loja padrao. Nesse caso, revise a rota para exigir
+o endereco e nunca usar fallback de tenant.

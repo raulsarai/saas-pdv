@@ -28,8 +28,9 @@ function criarCtx(
     pagamentos?: QueryResult;
     rpc?: ReturnType<typeof vi.fn>;
   },
-): AuthContext {
+) {
   let saleCommissionsCalls = 0;
+  let linhasChain: Record<string, unknown> | null = null;
 
   const supabase = {
     from: vi.fn((tabela: string) => {
@@ -44,7 +45,8 @@ function criarCtx(
         if (saleCommissionsCalls === 1) {
           return criarChain(respostas.abertas ?? { data: [], error: null });
         }
-        return criarChain(respostas.linhas ?? { data: [], error: null });
+        linhasChain = criarChain(respostas.linhas ?? { data: [], error: null });
+        return linhasChain;
       }
       if (tabela === 'commission_payouts') {
         return criarChain(respostas.pagamentos ?? { data: [], error: null });
@@ -54,7 +56,7 @@ function criarCtx(
     rpc: respostas.rpc ?? vi.fn(async () => ({ data: [], error: null })),
   };
 
-  return {
+  const ctx: AuthContext = {
     userId: 'user-owner',
     tenantId: 'tenant-1',
     role: 'owner',
@@ -64,11 +66,13 @@ function criarCtx(
     supabase: supabase as unknown as AuthContext['supabase'],
     ...overrides,
   };
+
+  return { ctx, getLinhasChain: () => linhasChain };
 }
 
 describe('commissions', () => {
   it('separa profissionais sem login de vendedores de produto sem misturar saldos', async () => {
-    const ctx = criarCtx(
+    const { ctx } = criarCtx(
       { role: 'owner' },
       {
         abertas: {
@@ -128,7 +132,7 @@ describe('commissions', () => {
     expect(resultado.lancamentos[1].origem).toBe('product');
   });
 
-  it('sinaliza truncamento quando há mais de 1000 lançamentos no período', async () => {
+  it('pede limit(1001) e sinaliza truncamento quando há mais de 1000 lançamentos no período', async () => {
     const linhas = Array.from({ length: 1001 }, (_, i) => ({
       id: `l-${i}`,
       seller_id: 'u1',
@@ -145,16 +149,17 @@ describe('commissions', () => {
       sale_items: { product_name: 'Item', quantity: 1, service_id: null },
     }));
 
-    const ctx = criarCtx({ role: 'manager' }, { linhas: { data: linhas, error: null } });
+    const { ctx, getLinhasChain } = criarCtx({ role: 'manager' }, { linhas: { data: linhas, error: null } });
     const resultado = await getCommissions(ctx, '2026-12-01', '2026-12-31');
 
+    expect(getLinhasChain()?.limit).toHaveBeenCalledWith(1001);
     expect(resultado.lancamentosLimitados).toBe(true);
     expect(resultado.lancamentos).toHaveLength(1000);
   });
 
   it('chama a RPC correta ao pagar vendedor ou profissional', async () => {
     const rpc = vi.fn(async () => ({ data: 'payout-123', error: null }));
-    const ctx = criarCtx({ role: 'owner' }, { rpc });
+    const { ctx } = criarCtx({ role: 'owner' }, { rpc });
 
     await payCommissions(ctx, { vendedorId: '11111111-1111-1111-1111-111111111111', tipo: 'seller', ate: '2026-12-14' });
     expect(rpc).toHaveBeenLastCalledWith('pay_commissions', {
@@ -173,7 +178,7 @@ describe('commissions', () => {
 
   it('retorna 403 quando a RPC rejeita usuário que não é proprietário', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: 'Somente o proprietário paga comissões' } }));
-    const ctx = criarCtx({ role: 'manager' }, { rpc });
+    const { ctx } = criarCtx({ role: 'manager' }, { rpc });
 
     await expect(
       payCommissions(ctx, { vendedorId: '11111111-1111-1111-1111-111111111111', tipo: 'seller', ate: '2026-12-14' }),

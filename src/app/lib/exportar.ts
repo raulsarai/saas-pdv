@@ -24,7 +24,7 @@ function numeroCsv(valor: number, casas: number) {
   return valor.toFixed(casas).replace(".", ",");
 }
 
-function celulaCsv(valor: CelulaExportacao, tipo: TipoColuna) {
+export function celulaCsv(valor: CelulaExportacao, tipo: TipoColuna) {
   if (valor === null || valor === undefined || valor === "") return "";
 
   let texto: string;

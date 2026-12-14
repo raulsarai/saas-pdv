@@ -49,6 +49,7 @@ const grupos = [
       { href: "/configuracoes/auditoria", label: "Auditoria" },
       { href: "/configuracoes/seguranca", label: "Segurança" },
       { href: "/configuracoes/catalogo", label: "Catálogo online" },
+      { href: "/configuracoes/pagamentos", label: "Pagamentos" },
     ],
   },
 ];
@@ -194,73 +195,75 @@ export default function Shell({ children }: { children: ReactNode }) {
               </Link>
 
               <nav
-              ref={menuRef}
-              className="flex flex-1 flex-wrap items-center justify-end gap-1"
-            >
-              <Link
-                href="/dashboard"
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                  pathname.startsWith("/dashboard")
-                    ? "bg-white text-purple-700"
-                    : "text-white/90 hover:bg-white/15"
-                }`}
+                ref={menuRef}
+                className="flex flex-1 flex-wrap items-center justify-end gap-1"
               >
-                Dashboard
-              </Link>
+                <Link
+                  href="/dashboard"
+                  className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                    pathname.startsWith("/dashboard")
+                      ? "bg-white text-purple-700"
+                      : "text-white/90 hover:bg-white/15"
+                  }`}
+                >
+                  Dashboard
+                </Link>
 
-              <Link
-                href="/relatorios"
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                  pathname.startsWith("/relatorios")
-                    ? "bg-white text-purple-700"
-                    : "text-white/90 hover:bg-white/15"
-                }`}
-              >
-                Relatórios
-              </Link>
+                <Link
+                  href="/relatorios"
+                  className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                    pathname.startsWith("/relatorios")
+                      ? "bg-white text-purple-700"
+                      : "text-white/90 hover:bg-white/15"
+                  }`}
+                >
+                  Relatórios
+                </Link>
 
-              {grupos.map((grupo) => {
-                const aberto = menuAberto === grupo.nome;
-                const ativoNoGrupo = grupo.itens.some((item) =>
-                  itemAtivo(pathname, item.href),
-                );
+                {grupos.map((grupo) => {
+                  const aberto = menuAberto === grupo.nome;
+                  const ativoNoGrupo = grupo.itens.some((item) =>
+                    itemAtivo(pathname, item.href),
+                  );
 
-                return (
-                  <div key={grupo.nome} className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setMenuAberto(aberto ? null : grupo.nome)}
-                      aria-expanded={aberto}
-                      className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                        ativoNoGrupo || aberto
-                          ? "bg-white text-purple-700"
-                          : "text-white/90 hover:bg-white/15"
-                      }`}
-                    >
-                      {grupo.nome} ▾
-                    </button>
+                  return (
+                    <div key={grupo.nome} className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMenuAberto(aberto ? null : grupo.nome)
+                        }
+                        aria-expanded={aberto}
+                        className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                          ativoNoGrupo || aberto
+                            ? "bg-white text-purple-700"
+                            : "text-white/90 hover:bg-white/15"
+                        }`}
+                      >
+                        {grupo.nome} ▾
+                      </button>
 
-                    {aberto ? (
-                      <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
-                        {grupo.itens.map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            className={`block px-4 py-2 text-sm font-semibold ${
-                              itemAtivo(pathname, item.href)
-                                ? "bg-purple-50 text-purple-700"
-                                : "text-slate-700 hover:bg-slate-50"
-                            }`}
-                          >
-                            {item.label}
-                          </Link>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </nav>
+                      {aberto ? (
+                        <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
+                          {grupo.itens.map((item) => (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              className={`block px-4 py-2 text-sm font-semibold ${
+                                itemAtivo(pathname, item.href)
+                                  ? "bg-purple-50 text-purple-700"
+                                  : "text-slate-700 hover:bg-slate-50"
+                              }`}
+                            >
+                              {item.label}
+                            </Link>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </nav>
             </div>
           </header>
         ) : null}

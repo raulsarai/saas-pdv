@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/app/lib/supabaseBrowser";
+import { classeInput } from "@/app/lib/dominio";
 
 type Gateway = {
   id: string;
@@ -99,7 +100,7 @@ export default function PagamentosPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-6">
+    <div className="mx-auto max-w-2xl space-y-6 p-6 text-slate-800">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Pagamentos</h1>
         <p className="text-sm text-slate-500">
@@ -117,7 +118,7 @@ export default function PagamentosPage() {
           <select
             value={provider}
             onChange={(evento) => setProvider(evento.target.value)}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2"
+            className={classeInput}
           >
             {provedores.map((item) => (
               <option key={item.id} value={item.id} disabled={!item.disponivel}>
@@ -133,7 +134,7 @@ export default function PagamentosPage() {
             <select
               value={environment}
               onChange={(evento) => setEnvironment(evento.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2"
+              className={classeInput}
             >
               <option value="sandbox">Teste (sandbox)</option>
               <option value="production">Produção</option>
@@ -146,7 +147,7 @@ export default function PagamentosPage() {
               value={label}
               onChange={(evento) => setLabel(evento.target.value)}
               placeholder="Principal"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2"
+              className={classeInput}
             />
           </div>
         </div>
@@ -159,7 +160,7 @@ export default function PagamentosPage() {
             onChange={(evento) => setAccessToken(evento.target.value)}
             placeholder="APP_USR-..."
             autoComplete="off"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2"
+            className={classeInput}
           />
           <p className="text-xs text-slate-500">
             Deixe em branco para manter o token atual. Ao salvar um novo, o anterior é substituído.
@@ -174,7 +175,7 @@ export default function PagamentosPage() {
             onChange={(evento) => setWebhookSecret(evento.target.value)}
             placeholder="Opcional"
             autoComplete="off"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2"
+            className={classeInput}
           />
         </div>
 
@@ -185,7 +186,7 @@ export default function PagamentosPage() {
               inputMode="decimal"
               value={depositPct}
               onChange={(evento) => setDepositPct(evento.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2"
+              className={classeInput}
             />
           </div>
 

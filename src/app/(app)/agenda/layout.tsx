@@ -8,39 +8,52 @@ import { useAgendaTermos } from "../../lib/useAgendaTermos";
 export default function AgendaLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const termos = useAgendaTermos();
-  const [restrito, setRestrito] = useState(false);
+  const [restrito, setRestrito] = useState<boolean | null>(null);
 
   useEffect(() => {
     let ativo = true;
 
     fetch("/api/v1/agenda/professionals", { cache: "no-store" })
-      .then((resposta) => (resposta.ok ? resposta.json() : null))
+      .then((resposta) => {
+        if (!resposta.ok) throw new Error("Falha ao validar acesso.");
+        return resposta.json();
+      })
       .then((corpo) => {
-        if (ativo && corpo?.restritoAoProfissionalId) {
-          setRestrito(true);
+        if (ativo) {
+          setRestrito(Boolean(corpo?.restritoAoProfissionalId));
         }
       })
-      .catch(() => null);
+      .catch(() => {
+        if (ativo) {
+          setRestrito(true);
+        }
+      });
 
     return () => {
       ativo = false;
     };
   }, []);
 
-  const abas = restrito
-    ? [{ href: "/agenda", rotulo: "Minha agenda" }]
-    : [
-        { href: "/agenda", rotulo: "Agenda" },
-        { href: "/agenda/servicos", rotulo: "Serviços" },
-        { href: "/agenda/profissionais", rotulo: termos.profissionais },
-        { href: "/agenda/configuracoes", rotulo: "Configurações da agenda" },
-      ];
+  const abas =
+    restrito === null
+      ? []
+      : restrito
+        ? [{ href: "/agenda", rotulo: "Minha agenda" }]
+        : [
+            { href: "/agenda", rotulo: "Agenda" },
+            { href: "/agenda/servicos", rotulo: "Serviços" },
+            { href: "/agenda/profissionais", rotulo: termos.profissionais },
+            { href: "/agenda/configuracoes", rotulo: "Configurações da agenda" },
+          ];
 
   return (
     <div className="space-y-5">
-      <nav className="flex flex-wrap gap-2 rounded-2xl bg-white p-2 shadow-sm">
+      <nav className="flex min-h-[52px] flex-wrap gap-2 rounded-2xl bg-white p-2 shadow-sm">
         {abas.map((aba) => {
-          const ativa = aba.href === "/agenda" ? pathname === "/agenda" : pathname === aba.href || pathname.startsWith(aba.href + "/");
+          const ativa =
+            aba.href === "/agenda"
+              ? pathname === "/agenda"
+              : pathname === aba.href || pathname.startsWith(aba.href + "/");
 
           return (
             <Link

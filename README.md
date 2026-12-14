@@ -1,77 +1,44 @@
-# Google Agenda por profissional
+# Estoque mínimo + sugestão de compra
 
 ## Arquivos
 
-- supabase/migrations/20261215000060_google_agenda.sql
-- src/server/modules/google-calendar.ts
-- src/app/api/integracao/google/conectar/route.ts
-- src/app/api/integracao/google/callback/route.ts
-- src/app/api/cron/google-calendar/route.ts
-- src/app/(app)/configuracoes/google-agenda/page.tsx
+- supabase/migrations/20261215000061_reposicao_estoque.sql
+- src/app/(app)/reposicao/page.tsx
 
-## 1. Google Cloud
+## Aplicar
 
-1. Crie um projeto em console.cloud.google.com.
-2. Ative a Google Calendar API.
-3. Em "Tela de consentimento OAuth", configure como externo e adicione seu e-mail como testador.
-4. Em "Credenciais", crie um ID do cliente OAuth do tipo Aplicativo da Web.
-5. Em "URIs de redirecionamento autorizados", adicione:
-   http://localhost:3000/api/integracao/google/callback
-   https://SEU-DOMINIO/api/integracao/google/callback
-
-## 2. Variáveis de ambiente
-
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-GOOGLE_STATE_SECRET=uma-frase-aleatoria-longa
-CRON_SECRET=outra-frase-aleatoria
-
-A CRON_SECRET protege a rota de sincronização.
-
-## 3. Banco
-
+unzip -o ~/Downloads/reposicao.zip -d .
 npx supabase db push
 
-Confira:
+Confira as funções:
 
-SELECT proname FROM pg_proc WHERE proname IN
-('save_calendar_connection','list_calendar_connections',
- 'delete_calendar_connection','get_calendar_refresh_token');
+SELECT proname FROM pg_proc
+WHERE proname IN ('purchase_suggestions', 'set_variant_min_stock');
 
-## 4. Menu
+## Menu
 
-Adicione em src/app/components/Shell.tsx, grupo Administração:
+Em src/app/components/Shell.tsx, grupo Cadastros:
 
-{ href: "/configuracoes/google-agenda", label: "Google Agenda" },
+{ href: "/reposicao", label: "Reposição" },
 
-## 5. Cron
+## O que mudou
 
-Configure um agendador chamando a cada 5 minutos:
+- product_variants.min_stock: mínimo por variação. Vazio usa 5 como padrão.
+- suppliers.lead_time_days: prazo de entrega, padrão 7 dias.
+- purchase_suggestions: calcula giro dos últimos N dias e a quantidade a comprar.
+- set_variant_min_stock: atualiza o mínimo pela própria tela.
 
-GET https://SEU-DOMINIO/api/cron/google-calendar
-Header: x-cron-secret: $CRON_SECRET
+## Fórmula
 
-No Vercel, use vercel.json:
+comprar = media_diaria * (prazo + 7) + minimo - estoque
 
-{
-  "crons": [
-    { "path": "/api/cron/google-calendar", "schedule": "*/5 * * * *" }
-  ]
-}
+O item entra na lista quando o estoque está abaixo do mínimo ou quando
+os dias restantes são menores que o prazo mais 3 dias.
 
-Atenção: o cron da Vercel não envia cabeçalho customizado. Nesse caso, troque a
-validação por um parâmetro na query ou por um segredo na URL.
+## Limitações
 
-## 6. Testar
-
-1. Acesse Configurações > Google Agenda.
-2. Clique em Conectar Google no profissional desejado.
-3. Autorize com a conta que tem a agenda.
-4. Crie um agendamento confirmado para esse profissional.
-5. Rode a rota do cron manualmente e confira o evento na agenda.
-
-## Limitações desta fase
-
-- Sincronização apenas do sistema para o Google.
-- Bloqueios criados direto no Google ainda não viram indisponibilidade no /agendar.
-- Eventos são atualizados pelo cron, com atraso de até 5 minutos.
+- Vendas canceladas ainda entram no giro, porque a tabela de vendas não é
+  filtrada por status nesta consulta.
+- O prazo do fornecedor é editável apenas no banco ou na tela de fornecedores,
+  se ela expuser o campo.
+- Ainda não gera pedido de compra automaticamente.

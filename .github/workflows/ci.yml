@@ -21,10 +21,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
 
   rls-integration:
     needs: unit-and-build
-    if: vars.SUPABASE_TEST_URL != '' && secrets.SUPABASE_TEST_ANON_KEY != ''
+    if: vars.SUPABASE_TEST_URL != '' && vars.RLS_ENABLED == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -36,7 +39,7 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm test -- tests/rls-integration.test.ts
+      - run: npx vitest run tests/rls-integration.test.ts
         env:
           SUPABASE_TEST_URL: ${{ vars.SUPABASE_TEST_URL }}
           SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}

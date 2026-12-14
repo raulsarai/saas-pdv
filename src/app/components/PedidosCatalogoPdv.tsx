@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { brl, precoProduto } from "../lib/dominio";
 import type { ItemCarrinho, Modalidade, Produto } from "../lib/dominio";
 import { confirmar } from "../lib/dialogo";
@@ -239,9 +240,17 @@ export default function PedidosCatalogoPdv() {
           <span>
             Pedido nº {ativo.numero} do catálogo carregado no carrinho. Conclua a venda para faturá-lo.
           </span>
-          <button type="button" onClick={soltar} className="text-xs font-semibold text-purple-700 hover:text-purple-900">
-            Desvincular
-          </button>
+          <span className="flex items-center gap-3">
+            <Link
+              href={`/pedidos-catalogo?cancelar=${ativo.id}`}
+              className="text-xs font-semibold text-rose-700 hover:text-rose-900"
+            >
+              Cancelar pedido
+            </Link>
+            <button type="button" onClick={soltar} className="text-xs font-semibold text-purple-700 hover:text-purple-900">
+              Desvincular
+            </button>
+          </span>
         </div>
       ) : null}
 
@@ -274,13 +283,21 @@ export default function PedidosCatalogoPdv() {
                       {brl.format(pedido.total)} · {pedido.fulfillment === "pickup" ? "Retirada" : "Entrega"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => carregar(pedido)}
-                    className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
-                  >
-                    Carregar no carrinho
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => carregar(pedido)}
+                      className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+                    >
+                      Carregar no carrinho
+                    </button>
+                    <Link
+                      href={`/pedidos-catalogo?cancelar=${pedido.id}`}
+                      className="rounded-xl px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      Cancelar
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>

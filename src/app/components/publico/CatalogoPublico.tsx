@@ -46,6 +46,7 @@ type Props = {
     pedidosAtivos: boolean;
     mostrarVariacoes: boolean;
   };
+  slug: string;
   categorias: { id: string; name: string }[];
   subcategorias: { id: string; categoriaId: string; name: string }[];
   itens: Item[];
@@ -162,7 +163,7 @@ function Carrossel({ imagens, nome }: { imagens: string[]; nome: string }) {
   );
 }
 
-export default function CatalogoPublico({ loja, config, categorias, subcategorias, itens }: Props) {
+export default function CatalogoPublico({ slug, loja, config, categorias, subcategorias, itens }: Props) {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [subcategoria, setSubcategoria] = useState("");
@@ -264,7 +265,7 @@ export default function CatalogoPublico({ loja, config, categorias, subcategoria
     return linhas.join("\n");
   }
 
-  const chaveCarrinho = () => `catalogo-pedido:${window.location.pathname.split("/")[2] ?? ""}`;
+  const chaveCarrinho = () => `catalogo-pedido:${slug}`;
 
   useEffect(() => {
     try {
@@ -359,7 +360,6 @@ export default function CatalogoPublico({ loja, config, categorias, subcategoria
     setEnviando(true);
 
     try {
-      const slug = window.location.pathname.split("/")[2] ?? "";
       const resposta = await fetch(`/api/public/catalogo/${slug}/pedido`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

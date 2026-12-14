@@ -134,6 +134,25 @@ export default function PedidosDoCatalogo() {
     }
   }
 
+  useEffect(() => {
+    if (carregando) return;
+
+    const id = new URLSearchParams(window.location.search).get("cancelar");
+
+    if (!id) return;
+
+    window.history.replaceState(null, "", window.location.pathname);
+
+    if (!pedidos.some((pedido) => pedido.id === id)) {
+      setErro("Pedido não encontrado entre os pedidos em aberto. Ele pode já ter sido faturado ou cancelado.");
+      return;
+    }
+
+    setCancelando(id);
+    setMotivo("");
+    setTimeout(() => document.getElementById(`pedido-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 100);
+  }, [carregando, pedidos]);
+
   async function renovar(id: string) {
     setOcupado(id);
     setErro("");
@@ -215,7 +234,7 @@ export default function PedidosDoCatalogo() {
             const aberto = pedido.status === "new" || pedido.status === "confirmed" || pedido.status === "ready";
 
             return (
-              <li key={pedido.id} className="min-w-0 rounded-3xl bg-white p-5 text-slate-900 shadow-sm">
+              <li id={`pedido-${pedido.id}`} key={pedido.id} className="min-w-0 rounded-3xl bg-white p-5 text-slate-900 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-lg font-bold text-slate-900">Pedido nº {pedido.numero}</p>

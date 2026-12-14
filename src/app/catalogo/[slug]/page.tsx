@@ -54,7 +54,16 @@ async function Conteudo({ params }: Parametros) {
 
   if (!dados) notFound();
 
-  return <CatalogoPublico loja={dados.loja} config={dados.config} categorias={dados.categorias} subcategorias={dados.subcategorias} itens={dados.itens} />;
+  return (
+    <CatalogoPublico
+      slug={slug}
+      loja={dados.loja}
+      config={dados.config}
+      categorias={dados.categorias}
+      subcategorias={dados.subcategorias}
+      itens={dados.itens}
+    />
+  );
 }
 
 export default function PaginaCatalogo({ params, searchParams }: Props) {

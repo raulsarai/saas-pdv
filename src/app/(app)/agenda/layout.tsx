@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAgendaTermos } from "../../lib/useAgendaTermos";
@@ -8,13 +8,33 @@ import { useAgendaTermos } from "../../lib/useAgendaTermos";
 export default function AgendaLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const termos = useAgendaTermos();
+  const [restrito, setRestrito] = useState(false);
 
-  const abas = [
-    { href: "/agenda", rotulo: "Agenda" },
-    { href: "/agenda/servicos", rotulo: "Serviços" },
-    { href: "/agenda/profissionais", rotulo: termos.profissionais },
-    { href: "/agenda/configuracoes", rotulo: "Configurações da agenda" },
-  ];
+  useEffect(() => {
+    let ativo = true;
+
+    fetch("/api/v1/agenda/professionals", { cache: "no-store" })
+      .then((resposta) => (resposta.ok ? resposta.json() : null))
+      .then((corpo) => {
+        if (ativo && corpo?.restritoAoProfissionalId) {
+          setRestrito(true);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  const abas = restrito
+    ? [{ href: "/agenda", rotulo: "Minha agenda" }]
+    : [
+        { href: "/agenda", rotulo: "Agenda" },
+        { href: "/agenda/servicos", rotulo: "Serviços" },
+        { href: "/agenda/profissionais", rotulo: termos.profissionais },
+        { href: "/agenda/configuracoes", rotulo: "Configurações da agenda" },
+      ];
 
   return (
     <div className="space-y-5">

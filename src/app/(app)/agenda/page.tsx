@@ -163,6 +163,7 @@ export default function AgendaPage() {
   const [visao, setVisao] = useState<"dia" | "semana">("dia");
   const [dados, setDados] = useState<{ agendamentos: Agendamento[]; resumo: Resumo } | null>(null);
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
+  const [restritoId, setRestritoId] = useState<string | null>(null);
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [espera, setEspera] = useState<Espera[]>([]);
   const [versao, setVersao] = useState(0);
@@ -199,6 +200,12 @@ export default function AgendaPage() {
         const corpoProf = await respostaProf.json().catch(() => null);
         const corpoServ = await respostaServ.json().catch(() => null);
         const corpoEspera = await respostaEspera.json().catch(() => null);
+
+        const restrito = (corpoProf?.restritoAoProfissionalId as string | null) ?? null;
+        setRestritoId(restrito);
+        if (restrito) {
+          setFiltro(restrito);
+        }
 
         setProfissionais(((corpoProf?.profissionais ?? []) as Profissional[]).filter((item) => item.active));
         setServicos(((corpoServ?.servicos ?? []) as Servico[]).filter((item) => item.active));
@@ -258,7 +265,7 @@ export default function AgendaPage() {
 
   function abrirNovo(professionalId = "", date = dia, time = "") {
     setErro("");
-    setForm({ ...vazio, professionalId, date, time });
+    setForm({ ...vazio, professionalId: restritoId ?? professionalId, date, time });
   }
 
   async function acao(caminho: string, metodo: "POST" | "PUT" | "DELETE", corpo?: unknown) {
@@ -291,7 +298,9 @@ export default function AgendaPage() {
   async function salvarAgendamento() {
     if (!form) return;
 
-    if (!form.cliente.trim() || !form.professionalId || form.serviceIds.length === 0 || !form.date) {
+    const professionalId = restritoId ?? form.professionalId;
+
+    if (!form.cliente.trim() || !professionalId || form.serviceIds.length === 0 || !form.date) {
       setErro("Informe o cliente, o profissional, pelo menos um serviço e a data.");
       return;
     }
@@ -304,7 +313,7 @@ export default function AgendaPage() {
     const resultado = await acao("appointments", "POST", {
       customerName: form.cliente.trim(),
       customerPhone: form.telefone,
-      professionalId: form.professionalId,
+      professionalId,
       serviceIds: form.serviceIds,
       date: form.date,
       time: form.time,
@@ -398,7 +407,7 @@ export default function AgendaPage() {
       id: item.id,
       date: data.trim(),
       time: hora.trim(),
-      professionalId: item.professionalId,
+      professionalId: restritoId ?? item.professionalId,
     });
 
     if (ok) setDetalhe(null);
@@ -416,7 +425,7 @@ export default function AgendaPage() {
       customerName: esperaForm.cliente.trim(),
       customerPhone: esperaForm.telefone,
       serviceId: esperaForm.serviceId || null,
-      professionalId: esperaForm.professionalId || null,
+      professionalId: restritoId ?? (esperaForm.professionalId || null),
       desiredFrom: esperaForm.de,
       desiredTo: esperaForm.ate,
       notes: esperaForm.observacoes,
@@ -424,8 +433,6 @@ export default function AgendaPage() {
 
     if (ok) setEsperaForm(null);
   }
-
-  const corDoProfissional = (id: string) => profissionais.find((item) => item.id === id)?.color ?? "#9333ea";
 
   return (
     <div className="space-y-5">
@@ -453,14 +460,20 @@ export default function AgendaPage() {
             ))}
           </div>
 
-          <select value={filtro} onChange={(evento) => setFiltro(evento.target.value)} className={classeInput + " w-52!"}>
-            <option value="">Todos os profissionais</option>
-            {profissionais.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          {restritoId ? (
+            <span className="rounded-xl bg-purple-50 px-3 py-2 text-sm font-semibold text-purple-700">
+              Minha agenda{profissionais[0]?.name ? ` · ${profissionais[0].name}` : ""}
+            </span>
+          ) : (
+            <select value={filtro} onChange={(evento) => setFiltro(evento.target.value)} className={classeInput + " w-52!"}>
+              <option value="">Todos os profissionais</option>
+              {profissionais.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <span className="text-sm font-semibold text-slate-700">
             {visao === "dia" ? `${diaDaSemana(dia)}, ${dataCurta(dia)}` : `${dataCurta(de)} a ${dataCurta(ate)}`}
@@ -619,7 +632,11 @@ export default function AgendaPage() {
             <h2 className="text-lg font-bold text-slate-900">Lista de espera</h2>
             <p className="text-xs text-slate-500">Quem quer ser avisado quando abrir horário. O aviso automático entra na etapa da página pública.</p>
           </div>
-          <button type="button" onClick={() => setEsperaForm({ cliente: "", telefone: "", de: dia, ate: somarDias(dia, 7), observacoes: "", professionalId: "", serviceId: "" })} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+          <button
+            type="button"
+            onClick={() => setEsperaForm({ cliente: "", telefone: "", de: dia, ate: somarDias(dia, 7), observacoes: "", professionalId: restritoId ?? "", serviceId: "" })}
+            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+          >
             Incluir na espera
           </button>
         </div>
@@ -678,8 +695,13 @@ export default function AgendaPage() {
               </label>
               <label className="grid gap-1 text-sm font-medium text-slate-700">
                 {termos.profissional} *
-                <select value={form.professionalId} onChange={(evento) => setForm({ ...form, professionalId: evento.target.value })} className={classeInput}>
-                  <option value="">Escolha</option>
+                <select
+                  value={restritoId ?? form.professionalId}
+                  disabled={Boolean(restritoId)}
+                  onChange={(evento) => setForm({ ...form, professionalId: evento.target.value })}
+                  className={classeInput}
+                >
+                  {!restritoId ? <option value="">Escolha</option> : null}
                   {profissionais.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -902,8 +924,13 @@ export default function AgendaPage() {
               </label>
               <label className="grid gap-1 text-sm font-medium text-slate-700">
                 {termos.profissional}
-                <select value={esperaForm.professionalId} onChange={(evento) => setEsperaForm({ ...esperaForm, professionalId: evento.target.value })} className={classeInput}>
-                  <option value="">Qualquer</option>
+                <select
+                  value={restritoId ?? esperaForm.professionalId}
+                  disabled={Boolean(restritoId)}
+                  onChange={(evento) => setEsperaForm({ ...esperaForm, professionalId: evento.target.value })}
+                  className={classeInput}
+                >
+                  {!restritoId ? <option value="">Qualquer</option> : null}
                   {profissionais.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}

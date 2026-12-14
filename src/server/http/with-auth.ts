@@ -8,6 +8,7 @@ export interface AuthContext<TParams = Record<string, string>> {
   userId: string;
   tenantId: string;
   role: MemberRole;
+  restrictedProfessionalId: string | null;
   requestId: string;
   params: TParams;
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
@@ -78,12 +79,26 @@ export function withAuth<TParams = Record<string, string>>(
         throw new ApiError(403, 'FORBIDDEN', 'Permissão insuficiente para esta ação.');
       }
 
+      let restrictedProfessionalId: string | null = null;
+
+      if (role === 'cashier') {
+        const { data: prof } = await supabase
+          .from('professionals')
+          .select('id')
+          .eq('tenant_id', membership.tenant_id)
+          .eq('member_user_id', user.id)
+          .maybeSingle();
+
+        restrictedProfessionalId = (prof as { id: string } | null)?.id ?? null;
+      }
+
       const params = routeContext?.params ? await routeContext.params : ({} as TParams);
 
       return await handler(req, {
         userId: user.id,
         tenantId: membership.tenant_id,
         role,
+        restrictedProfessionalId,
         requestId,
         params,
         supabase,

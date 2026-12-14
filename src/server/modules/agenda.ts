@@ -121,8 +121,6 @@ function falha(onde: string, mensagem: string, error: { message: string }) {
 
 const minutos = (valor: string) => Number(valor.slice(0, 2)) * 60 + Number(valor.slice(3, 5));
 
-// ---------- Configurações ----------
-
 type SettingsRow = {
   segment: string;
   terms: Record<string, string> | null;
@@ -256,8 +254,6 @@ export async function saveAgendaSettings(ctx: AuthContext, input: AgendaSettings
   }
 }
 
-// ---------- Categorias e serviços ----------
-
 export async function getCatalog(ctx: AuthContext) {
   const [categorias, servicos] = await Promise.all([
     ctx.supabase
@@ -382,7 +378,6 @@ export async function saveService(ctx: AuthContext, input: z.infer<typeof servic
   if (error) throw falha('saveService', 'Não foi possível salvar o serviço.', error);
 }
 
-// Serviços não são apagados: a agenda e as vendas passam a referenciá-los
 export async function archiveService(ctx: AuthContext, id: string) {
   const { error } = await ctx.supabase
     .from('services')
@@ -392,8 +387,6 @@ export async function archiveService(ctx: AuthContext, id: string) {
 
   if (error) throw falha('archiveService', 'Não foi possível arquivar o serviço.', error);
 }
-
-// ---------- Profissionais ----------
 
 type ProfRow = {
   id: string;
@@ -412,7 +405,7 @@ type ProfRow = {
 };
 
 export async function getProfessionals(ctx: AuthContext) {
-  const { data, error } = await ctx.supabase
+  let consulta = ctx.supabase
     .from('professionals')
     .select(
       'id, member_user_id, name, role_title, bio, photo_url, color, phone, email, accepts_online, active, professional_services(service_id, price_override, duration_override, commission_pct), professional_hours(weekday, start_time, end_time)',
@@ -420,11 +413,18 @@ export async function getProfessionals(ctx: AuthContext) {
     .eq('tenant_id', ctx.tenantId)
     .order('name');
 
+  if (ctx.restrictedProfessionalId) {
+    consulta = consulta.eq('id', ctx.restrictedProfessionalId);
+  }
+
+  const { data, error } = await consulta;
+
   if (error) throw falha('getProfessionals', 'Não foi possível ler os profissionais.', error);
 
   const membros = ctx.role === 'cashier' ? [] : await membrosDaEquipe(ctx);
 
   return {
+    restritoAoProfissionalId: ctx.restrictedProfessionalId,
     profissionais: ((data ?? []) as unknown as ProfRow[]).map((item) => ({
       id: item.id,
       memberUserId: item.member_user_id,
@@ -456,7 +456,6 @@ export async function getProfessionals(ctx: AuthContext) {
 }
 
 export async function saveProfessional(ctx: AuthContext, input: z.infer<typeof professionalSchema>) {
-  // horários sem sobreposição no mesmo dia
   const porDia = new Map<number, { inicio: number; fim: number }[]>();
 
   for (const faixa of input.hours) {
@@ -584,8 +583,6 @@ export async function archiveProfessional(ctx: AuthContext, id: string) {
   if (error) throw falha('archiveProfessional', 'Não foi possível arquivar o profissional.', error);
 }
 
-// ---------- Bloqueios ----------
-
 type BlockRow = {
   id: string;
   professional_id: string | null;
@@ -597,13 +594,19 @@ type BlockRow = {
 export async function getBlocks(ctx: AuthContext) {
   const desde = new Date(Date.now() - 2 * 86_400_000).toISOString();
 
-  const { data, error } = await ctx.supabase
+  let consulta = ctx.supabase
     .from('time_blocks')
     .select('id, professional_id, starts_at, ends_at, reason')
     .eq('tenant_id', ctx.tenantId)
     .gte('ends_at', desde)
     .order('starts_at')
     .limit(500);
+
+  if (ctx.restrictedProfessionalId) {
+    consulta = consulta.or(`professional_id.eq.${ctx.restrictedProfessionalId},professional_id.is.null`);
+  }
+
+  const { data, error } = await consulta;
 
   if (error) throw falha('getBlocks', 'Não foi possível ler os bloqueios.', error);
 
@@ -640,8 +643,6 @@ export async function deleteBlock(ctx: AuthContext, id: string) {
 
   if (error) throw falha('deleteBlock', 'Não foi possível excluir o bloqueio.', error);
 }
-
-// ---------- Modelo de segmento ----------
 
 export async function applySegmentTemplate(ctx: AuthContext, input: z.infer<typeof templateSchema>) {
   const modelo = SEGMENTOS.find((item) => item.valor === input.segment);

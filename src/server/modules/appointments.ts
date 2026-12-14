@@ -57,7 +57,6 @@ export const waitlistSchema = z.object({
   notes: z.string().trim().max(300).default(''),
 });
 
-// Fuso fixo nesta versão, igual ao restante do sistema
 const FUSO = 'America/Sao_Paulo';
 const OFFSET = '-03:00';
 const MINUTO = 60_000;
@@ -87,6 +86,12 @@ function falha(onde: string, mensagem: string, error: { message: string; code?: 
   console.error(JSON.stringify({ level: 'ERROR', where: onde, message: error.message, code: error.code }));
 
   return new ApiError(500, 'APPOINTMENT_FAILED', mensagem);
+}
+
+function exigirProfissionalPermitido(ctx: AuthContext, professionalId: string) {
+  if (ctx.restrictedProfessionalId && ctx.restrictedProfessionalId !== professionalId) {
+    throw new ApiError(403, 'FORBIDDEN_PROFESSIONAL', 'Você só pode gerenciar a sua própria agenda.');
+  }
 }
 
 type ProfissionalBase = { id: string; name: string; color: string; accepts_online: boolean; active: boolean };
@@ -164,7 +169,6 @@ async function atendeAo(ctx: AuthContext, professionalId: string, serviceIds: st
   return mapa;
 }
 
-// Duração real de cada serviço para este profissional, com os intervalos antes/depois
 function montarItens(
   servicos: ServicoBase[],
   mapa: Map<string, { price_override: number | null; duration_override: number | null }>,
@@ -251,8 +255,6 @@ async function bloqueiosNoPeriodo(ctx: AuthContext, professionalId: string, inic
   return (data ?? []) as { id: string; starts_at: string; ends_at: string; reason: string }[];
 }
 
-// ---------- Listagem ----------
-
 type LinhaAppointment = {
   id: string;
   customer_id: string | null;
@@ -291,6 +293,8 @@ export async function listAppointments(
     throw new ApiError(422, 'RANGE_TOO_LONG', 'Escolha um período de até 62 dias.');
   }
 
+  const filtroProfissional = ctx.restrictedProfessionalId ?? input.professionalId ?? null;
+
   let consulta = ctx.supabase
     .from('appointments')
     .select(
@@ -302,7 +306,7 @@ export async function listAppointments(
     .order('starts_at')
     .limit(3000);
 
-  if (input.professionalId) consulta = consulta.eq('professional_id', input.professionalId);
+  if (filtroProfissional) consulta = consulta.eq('professional_id', filtroProfissional);
   if (input.status) consulta = consulta.eq('status', input.status);
 
   const { data, error } = await consulta;
@@ -356,9 +360,9 @@ export async function listAppointments(
   };
 }
 
-// ---------- Criação e remarcação ----------
-
 export async function createAppointment(ctx: AuthContext, input: z.infer<typeof appointmentSchema>) {
+  exigirProfissionalPermitido(ctx, input.professionalId);
+
   const profissional = await profissionalDa(ctx, input.professionalId);
 
   if (!profissional.active) throw new ApiError(422, 'PROFESSIONAL_INACTIVE', 'Este profissional está arquivado.');
@@ -449,9 +453,11 @@ export async function createAppointment(ctx: AuthContext, input: z.infer<typeof 
 }
 
 export async function rescheduleAppointment(ctx: AuthContext, input: z.infer<typeof rescheduleSchema>) {
+  exigirProfissionalPermitido(ctx, input.professionalId);
+
   const { data: atual, error } = await ctx.supabase
     .from('appointments')
-    .select('id, status, customer_name, starts_at, ends_at')
+    .select('id, status, customer_name, starts_at, ends_at, professional_id')
     .eq('tenant_id', ctx.tenantId)
     .eq('id', input.id)
     .maybeSingle();
@@ -459,7 +465,9 @@ export async function rescheduleAppointment(ctx: AuthContext, input: z.infer<typ
   if (error) throw falha('rescheduleAppointment', 'Não foi possível ler o agendamento.', error);
   if (!atual) throw new ApiError(404, 'APPOINTMENT_NOT_FOUND', 'Agendamento não encontrado.');
 
-  const linha = atual as { id: string; status: Status; starts_at: string };
+  const linha = atual as { id: string; status: Status; starts_at: string; professional_id: string };
+
+  exigirProfissionalPermitido(ctx, linha.professional_id);
 
   if (['completed', 'canceled'].includes(linha.status)) {
     throw new ApiError(422, 'STATUS_LOCKED', 'Este agendamento não pode mais ser remarcado.');
@@ -559,8 +567,6 @@ export async function rescheduleAppointment(ctx: AuthContext, input: z.infer<typ
   return { ok: true };
 }
 
-// ---------- Status ----------
-
 async function registrarStatus(
   ctx: AuthContext,
   appointmentId: string,
@@ -584,7 +590,7 @@ async function registrarStatus(
 export async function changeStatus(ctx: AuthContext, input: z.infer<typeof statusSchema>) {
   const { data, error } = await ctx.supabase
     .from('appointments')
-    .select('id, status, completed_at')
+    .select('id, status, completed_at, professional_id')
     .eq('tenant_id', ctx.tenantId)
     .eq('id', input.id)
     .maybeSingle();
@@ -592,7 +598,11 @@ export async function changeStatus(ctx: AuthContext, input: z.infer<typeof statu
   if (error) throw falha('changeStatus', 'Não foi possível ler o agendamento.', error);
   if (!data) throw new ApiError(404, 'APPOINTMENT_NOT_FOUND', 'Agendamento não encontrado.');
 
-  const atual = (data as { status: Status }).status;
+  const registro = data as { status: Status; professional_id: string };
+
+  exigirProfissionalPermitido(ctx, registro.professional_id);
+
+  const atual = registro.status;
 
   if (atual === input.status) return { ok: true };
 
@@ -624,6 +634,20 @@ export async function changeStatus(ctx: AuthContext, input: z.infer<typeof statu
 }
 
 export async function getHistory(ctx: AuthContext, id: string) {
+  if (ctx.restrictedProfessionalId) {
+    const { data: ag, error: erroAg } = await ctx.supabase
+      .from('appointments')
+      .select('professional_id')
+      .eq('tenant_id', ctx.tenantId)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (erroAg) throw falha('getHistory', 'Não foi possível validar o agendamento.', erroAg);
+    if (!ag || (ag as { professional_id: string }).professional_id !== ctx.restrictedProfessionalId) {
+      throw new ApiError(403, 'FORBIDDEN_PROFESSIONAL', 'Você só pode consultar o histórico da sua própria agenda.');
+    }
+  }
+
   const { data, error } = await ctx.supabase
     .from('appointment_status_log')
     .select('from_status, to_status, reason, changed_by_email, created_at')
@@ -645,13 +669,13 @@ export async function getHistory(ctx: AuthContext, id: string) {
   };
 }
 
-// ---------- Disponibilidade ----------
-
 export async function getAvailability(
   ctx: AuthContext,
   input: { date: string; serviceIds: string[]; professionalId: string },
 ) {
   if (input.serviceIds.length === 0) throw new ApiError(422, 'NO_SERVICE', 'Escolha pelo menos um serviço.');
+
+  exigirProfissionalPermitido(ctx, input.professionalId);
 
   const data = dataIso.safeParse(input.date);
 
@@ -713,16 +737,20 @@ export async function getAvailability(
   return { horarios: [...new Set(horarios)].sort() };
 }
 
-// ---------- Lista de espera ----------
-
 export async function getWaitlist(ctx: AuthContext) {
-  const { data, error } = await ctx.supabase
+  let consulta = ctx.supabase
     .from('waitlist')
     .select('id, customer_name, customer_phone, service_id, professional_id, desired_from, desired_to, notes, notified_at, created_at, services(name), professionals(name)')
     .eq('tenant_id', ctx.tenantId)
     .gte('desired_to', diaLocal(new Date()))
     .order('desired_from')
     .limit(200);
+
+  if (ctx.restrictedProfessionalId) {
+    consulta = consulta.eq('professional_id', ctx.restrictedProfessionalId);
+  }
+
+  const { data, error } = await consulta;
 
   if (error) throw falha('getWaitlist', 'Não foi possível ler a lista de espera.', error);
 
@@ -747,12 +775,14 @@ export async function addToWaitlist(ctx: AuthContext, input: z.infer<typeof wait
     throw new ApiError(422, 'INVALID_RANGE', 'A data final precisa ser depois da inicial.');
   }
 
+  const professionalId = ctx.restrictedProfessionalId ?? input.professionalId ?? null;
+
   const { error } = await ctx.supabase.from('waitlist').insert({
     tenant_id: ctx.tenantId,
     customer_name: input.customerName,
     customer_phone: input.customerPhone,
     service_id: input.serviceId ?? null,
-    professional_id: input.professionalId ?? null,
+    professional_id: professionalId,
     desired_from: input.desiredFrom,
     desired_to: input.desiredTo,
     notes: input.notes,
@@ -762,7 +792,13 @@ export async function addToWaitlist(ctx: AuthContext, input: z.infer<typeof wait
 }
 
 export async function removeFromWaitlist(ctx: AuthContext, id: string) {
-  const { error } = await ctx.supabase.from('waitlist').delete().eq('id', id).eq('tenant_id', ctx.tenantId);
+  let consulta = ctx.supabase.from('waitlist').delete().eq('id', id).eq('tenant_id', ctx.tenantId);
+
+  if (ctx.restrictedProfessionalId) {
+    consulta = consulta.eq('professional_id', ctx.restrictedProfessionalId);
+  }
+
+  const { error } = await consulta;
 
   if (error) throw falha('removeFromWaitlist', 'Não foi possível remover da lista de espera.', error);
 }

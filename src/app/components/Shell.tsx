@@ -18,6 +18,7 @@ const grupos = [
       { href: "/clientes", label: "Clientes" },
       { href: "/fidelidade", label: "Fidelidade" },
       { href: "/comissoes", label: "Comissões" },
+      { href: "/pedidos-catalogo", label: "Pedidos do catálogo" },
     ],
   },
   {
@@ -47,6 +48,7 @@ const grupos = [
       { href: "/configuracoes/equipe", label: "Equipe" },
       { href: "/configuracoes/auditoria", label: "Auditoria" },
       { href: "/configuracoes/seguranca", label: "Segurança" },
+      { href: "/configuracoes/catalogo", label: "Catálogo online" },
     ],
   },
 ];

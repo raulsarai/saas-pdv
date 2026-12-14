@@ -40,6 +40,7 @@ export const catalogoSchema = z.object({
   paused: z.boolean(),
   pausedMessage: texto(200),
   howToBuy: texto(600),
+  ordersEnabled: z.boolean(),
   logoMode: z.enum(['none', 'store', 'custom']),
   logoUrl: z.string().max(3_000_000),
   whatsappIncludePrice: z.boolean(),
@@ -78,6 +79,7 @@ type Linha = {
   paused: boolean;
   paused_message: string;
   how_to_buy: string;
+  orders_enabled: boolean;
   logo_mode: 'none' | 'store' | 'custom';
   logo_url: string;
   whatsapp_include_price: boolean;
@@ -115,6 +117,7 @@ export function padraoDoCatalogo(): CatalogoSettings {
     paused: false,
     pausedMessage: 'Estamos com o catálogo em pausa no momento. Volte em breve!',
     howToBuy: '',
+    ordersEnabled: true,
     logoMode: 'store',
     logoUrl: '',
     whatsappIncludePrice: true,
@@ -153,6 +156,7 @@ function deLinha(linha: Linha): CatalogoSettings {
     paused: linha.paused ?? false,
     pausedMessage: linha.paused_message ?? '',
     howToBuy: linha.how_to_buy ?? '',
+    ordersEnabled: linha.orders_enabled ?? true,
     logoMode: linha.logo_mode ?? 'store',
     logoUrl: linha.logo_url ?? '',
     whatsappIncludePrice: linha.whatsapp_include_price ?? true,
@@ -255,6 +259,7 @@ export async function saveCatalogoSettings(ctx: AuthContext, input: CatalogoSett
       paused: input.paused,
       paused_message: input.pausedMessage,
       how_to_buy: input.howToBuy,
+      orders_enabled: input.ordersEnabled,
     },
     { onConflict: 'tenant_id' },
   );
@@ -372,22 +377,20 @@ export async function dadosCatalogoPublico(slug: string) {
       situacao,
       estoque: mostrarQuantidade ? estoque : null,
       criadoEm: produto.created_at,
-      variacoes: config.showVariants
-        ? variacoes.map((variacao) => {
-            const quantidade = Math.max(0, Number(variacao.stock_quantity));
-            const rotulo = Object.values(variacao.attributes ?? {})
-              .map((valor) => String(valor))
-              .filter(Boolean)
-              .join(' / ');
+      variacoes: variacoes.map((variacao) => {
+        const quantidade = Math.max(0, Number(variacao.stock_quantity));
+        const rotulo = Object.values(variacao.attributes ?? {})
+          .map((valor) => String(valor))
+          .filter(Boolean)
+          .join(' / ');
 
-            return {
-              id: variacao.id,
-              rotulo: rotulo || 'Padrão',
-              disponivel: quantidade > 0,
-              estoque: mostrarQuantidade ? quantidade : null,
-            };
-          })
-        : [],
+        return {
+          id: variacao.id,
+          rotulo: rotulo || 'Padrão',
+          disponivel: quantidade > 0,
+          estoque: mostrarQuantidade ? quantidade : null,
+        };
+      }),
     };
   });
 
@@ -435,6 +438,8 @@ export async function dadosCatalogoPublico(slug: string) {
       pausado: config.paused,
       mensagemPausa: config.pausedMessage,
       comoComprar: config.howToBuy,
+      pedidosAtivos: config.ordersEnabled && !config.paused,
+      mostrarVariacoes: config.showVariants,
       zapPreco: config.whatsappIncludePrice,
       zapOpcoes: config.whatsappIncludeOptions,
       zapImagem: config.whatsappIncludeImage,

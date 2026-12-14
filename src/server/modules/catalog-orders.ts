@@ -93,6 +93,7 @@ type LinhaPedido = {
   total: number;
   sale_id: string | null;
   canceled_reason: string | null;
+  reserved_until: string | null;
   created_at: string;
   billed_at: string | null;
   canceled_at: string | null;
@@ -111,7 +112,7 @@ type LinhaPedido = {
 };
 
 const SELECT_PEDIDO =
-  'id, order_number, status, customer_name, customer_phone, notes, fulfillment, modality, total, sale_id, canceled_reason, created_at, billed_at, canceled_at, catalog_order_items(id, product_id, variant_id, product_name, variation_label, quantity, unit_price, line_no)';
+  'id, order_number, status, customer_name, customer_phone, notes, fulfillment, modality, total, sale_id, canceled_reason, reserved_until, created_at, billed_at, canceled_at, catalog_order_items(id, product_id, variant_id, product_name, variation_label, quantity, unit_price, line_no)';
 
 function mapear(linha: LinhaPedido) {
   return {
@@ -126,6 +127,11 @@ function mapear(linha: LinhaPedido) {
     total: Number(linha.total),
     saleId: linha.sale_id,
     canceledReason: linha.canceled_reason,
+    reservedUntil: linha.reserved_until,
+    reservaExpirada:
+      Boolean(linha.reserved_until) &&
+      new Date(linha.reserved_until as string).getTime() < Date.now() &&
+      ['new', 'confirmed', 'ready'].includes(linha.status),
     createdAt: linha.created_at,
     billedAt: linha.billed_at,
     canceledAt: linha.canceled_at,
@@ -189,10 +195,13 @@ export async function resumoPedidos(ctx: AuthContext) {
   };
 }
 
-export const statusSchema = z.object({
-  status: z.enum(['confirmed', 'ready', 'canceled']),
-  reason: z.string().trim().max(300).default(''),
-});
+export const statusSchema = z
+  .object({
+    status: z.enum(['confirmed', 'ready', 'canceled']).optional(),
+    renew: z.boolean().optional(),
+    reason: z.string().trim().max(300).default(''),
+  })
+  .refine((valor) => valor.status || valor.renew, 'Informe a ação.');
 
 async function buscarPedido(ctx: AuthContext, id: string) {
   const { data, error } = await ctx.supabase
@@ -208,12 +217,24 @@ async function buscarPedido(ctx: AuthContext, id: string) {
   return data as unknown as LinhaPedido;
 }
 
+export async function obterPedido(ctx: AuthContext, id: string) {
+  return mapear(await buscarPedido(ctx, id));
+}
+
 export async function atualizarStatusPedido(ctx: AuthContext, id: string, input: z.infer<typeof statusSchema>) {
   const atual = await buscarPedido(ctx, id);
 
   if (atual.status === 'billed' || atual.status === 'canceled') {
     throw new ApiError(409, 'ORDER_CLOSED', 'Este pedido já foi encerrado.');
   }
+
+  if (input.renew) {
+    await renovarReserva(ctx, atual);
+
+    return;
+  }
+
+  if (!input.status) return;
 
   if (input.status === 'canceled' && input.reason.length < 3) {
     throw new ApiError(422, 'REASON_REQUIRED', 'Informe o motivo do cancelamento.');
@@ -274,4 +295,147 @@ export async function vincularVenda(ctx: AuthContext, id: string, saleId: string
 
     throw falha('vincularVenda', 'Não foi possível ligar o pedido à venda.', erroAtualizacao);
   }
+}
+
+// ---------- Reserva de estoque ----------
+
+export async function reservasPorVariante(tenantId: string, variantIds?: string[], ignorarUserId?: string) {
+  const admin = adminClient();
+  const mapa = new Map<string, number>();
+
+  if (!admin) return mapa;
+
+  const { data, error } = await admin.rpc('catalog_reserved', {
+    p_tenant_id: tenantId,
+    p_variant_ids: variantIds ?? null,
+    p_ignore_user: ignorarUserId ?? null,
+  });
+
+  if (error) {
+    console.error(JSON.stringify({ level: 'ERROR', where: 'reservasPorVariante', message: error.message }));
+
+    return mapa;
+  }
+
+  for (const linha of (data ?? []) as { variant_id: string; reserved: number }[]) {
+    mapa.set(linha.variant_id, Number(linha.reserved));
+  }
+
+  return mapa;
+}
+
+type Falta = { nome: string; reservado: number; disponivel: number };
+
+async function faltasDeEstoque(
+  ctx: AuthContext,
+  quantidades: Map<string, number>,
+  reservas: Map<string, number>,
+): Promise<Falta[]> {
+  const ids = [...quantidades.keys()].filter((id) => (reservas.get(id) ?? 0) > 0);
+
+  if (ids.length === 0) return [];
+
+  const { data } = await ctx.supabase
+    .from('product_variants')
+    .select('id, stock_quantity, products(name, is_kit)')
+    .in('id', ids)
+    .eq('tenant_id', ctx.tenantId);
+
+  const faltas: Falta[] = [];
+
+  for (const linha of (data ?? []) as unknown as {
+    id: string;
+    stock_quantity: number;
+    products: { name: string; is_kit: boolean } | { name: string; is_kit: boolean }[] | null;
+  }[]) {
+    const produto = Array.isArray(linha.products) ? linha.products[0] : linha.products;
+
+    if (!produto || produto.is_kit) continue;
+
+    const reservado = reservas.get(linha.id) ?? 0;
+    const disponivel = Number(linha.stock_quantity) - reservado;
+
+    if ((quantidades.get(linha.id) ?? 0) > disponivel) {
+      faltas.push({ nome: produto.name, reservado, disponivel: Math.max(0, disponivel) });
+    }
+  }
+
+  return faltas;
+}
+
+export async function verificarReservas(ctx: AuthContext, itens: { variant_id: string; quantity: number }[]) {
+  const quantidades = new Map<string, number>();
+
+  for (const item of itens) {
+    quantidades.set(item.variant_id, (quantidades.get(item.variant_id) ?? 0) + item.quantity);
+  }
+
+  const reservas = await reservasPorVariante(ctx.tenantId, [...quantidades.keys()], ctx.userId);
+  const faltas = await faltasDeEstoque(ctx, quantidades, reservas);
+
+  if (faltas.length > 0) {
+    const falta = faltas[0];
+
+    throw new ApiError(
+      409,
+      'STOCK_RESERVED',
+      `${falta.nome}: ${falta.reservado} un. reservada(s) para pedidos do catálogo. Disponível para venda: ${falta.disponivel}.`,
+    );
+  }
+}
+
+async function renovarReserva(ctx: AuthContext, pedido: LinhaPedido) {
+  const { data } = await ctx.supabase
+    .from('catalog_settings')
+    .select('reservation_hours')
+    .eq('tenant_id', ctx.tenantId)
+    .maybeSingle();
+
+  const horas = Number((data as { reservation_hours?: number } | null)?.reservation_hours ?? 24);
+  const expirada = Boolean(pedido.reserved_until) && new Date(pedido.reserved_until as string).getTime() < Date.now();
+
+  if (expirada) {
+    const quantidades = new Map<string, number>();
+
+    for (const item of pedido.catalog_order_items ?? []) {
+      if (item.variant_id) quantidades.set(item.variant_id, (quantidades.get(item.variant_id) ?? 0) + item.quantity);
+    }
+
+    const reservas = await reservasPorVariante(ctx.tenantId, [...quantidades.keys()]);
+    const faltas = await faltasDeEstoque(ctx, quantidades, reservas);
+
+    if (faltas.length > 0) {
+      throw new ApiError(
+        409,
+        'STOCK_TAKEN',
+        `Não dá para renovar: ${faltas[0].nome} já foi reservado por outro pedido ou vendido (disponível: ${faltas[0].disponivel}).`,
+      );
+    }
+  }
+
+  const { error } = await ctx.supabase
+    .from('catalog_orders')
+    .update({ reserved_until: horas > 0 ? new Date(Date.now() + horas * 3_600_000).toISOString() : null })
+    .eq('id', pedido.id)
+    .eq('tenant_id', ctx.tenantId);
+
+  if (error) throw falha('renovarReserva', 'Não foi possível renovar a reserva.', error);
+}
+
+export async function registrarNoPdv(ctx: AuthContext, id: string) {
+  const pedido = await buscarPedido(ctx, id);
+
+  if (pedido.status === 'billed' || pedido.status === 'canceled') {
+    throw new ApiError(409, 'ORDER_CLOSED', 'Este pedido já foi encerrado.');
+  }
+
+  const expirada = Boolean(pedido.reserved_until) && new Date(pedido.reserved_until as string).getTime() < Date.now();
+
+  const alteracao: Record<string, string> = { pdv_user_id: ctx.userId, pdv_at: new Date().toISOString() };
+
+  if (expirada) alteracao.reserved_until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+
+  const { error } = await ctx.supabase.from('catalog_orders').update(alteracao).eq('id', id).eq('tenant_id', ctx.tenantId);
+
+  if (error) throw falha('registrarNoPdv', 'Não foi possível registrar o pedido no PDV.', error);
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reservasPorVariante } from '@/server/modules/catalog-orders';
 import type { AuthContext } from '@/server/http/with-auth';
 import { ApiError } from '@/server/http/api-error';
 import { adminClient } from '@/server/supabase-admin';
@@ -41,6 +42,7 @@ export const catalogoSchema = z.object({
   pausedMessage: texto(200),
   howToBuy: texto(600),
   ordersEnabled: z.boolean(),
+  reservationHours: z.number().int().min(0).max(720),
   logoMode: z.enum(['none', 'store', 'custom']),
   logoUrl: z.string().max(3_000_000),
   whatsappIncludePrice: z.boolean(),
@@ -80,6 +82,7 @@ type Linha = {
   paused_message: string;
   how_to_buy: string;
   orders_enabled: boolean;
+  reservation_hours: number;
   logo_mode: 'none' | 'store' | 'custom';
   logo_url: string;
   whatsapp_include_price: boolean;
@@ -118,6 +121,7 @@ export function padraoDoCatalogo(): CatalogoSettings {
     pausedMessage: 'Estamos com o catálogo em pausa no momento. Volte em breve!',
     howToBuy: '',
     ordersEnabled: true,
+    reservationHours: 24,
     logoMode: 'store',
     logoUrl: '',
     whatsappIncludePrice: true,
@@ -157,6 +161,7 @@ function deLinha(linha: Linha): CatalogoSettings {
     pausedMessage: linha.paused_message ?? '',
     howToBuy: linha.how_to_buy ?? '',
     ordersEnabled: linha.orders_enabled ?? true,
+    reservationHours: linha.reservation_hours ?? 24,
     logoMode: linha.logo_mode ?? 'store',
     logoUrl: linha.logo_url ?? '',
     whatsappIncludePrice: linha.whatsapp_include_price ?? true,
@@ -260,6 +265,7 @@ export async function saveCatalogoSettings(ctx: AuthContext, input: CatalogoSett
       paused_message: input.pausedMessage,
       how_to_buy: input.howToBuy,
       orders_enabled: input.ordersEnabled,
+      reservation_hours: input.reservationHours,
     },
     { onConflict: 'tenant_id' },
   );
@@ -350,10 +356,11 @@ export async function dadosCatalogoPublico(slug: string) {
 
   const limiteBaixo = Number((loja.data as { low_stock_threshold?: number } | null)?.low_stock_threshold ?? 2);
   const mostrarQuantidade = config.stockDisplay === 'quantity';
+  const reservas = await reservasPorVariante(tenantId);
 
   let itens: (ItemCatalogo & { criadoEm: string })[] = ((produtos.data ?? []) as unknown as ProdutoLinha[]).map((produto) => {
     const variacoes = [...(produto.product_variants ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    const estoque = variacoes.reduce((soma, item) => soma + Math.max(0, Number(item.stock_quantity)), 0);
+    const estoque = variacoes.reduce((soma, item) => soma + Math.max(0, Number(item.stock_quantity) - (reservas.get(item.id) ?? 0)), 0);
     const preco = Number(config.priceMode === 'wholesale' ? produto.wholesale_price : produto.retail_price);
 
     const situacao: SituacaoItem = !produto.active
@@ -378,7 +385,7 @@ export async function dadosCatalogoPublico(slug: string) {
       estoque: mostrarQuantidade ? estoque : null,
       criadoEm: produto.created_at,
       variacoes: variacoes.map((variacao) => {
-        const quantidade = Math.max(0, Number(variacao.stock_quantity));
+        const quantidade = Math.max(0, Number(variacao.stock_quantity) - (reservas.get(variacao.id) ?? 0));
         const rotulo = Object.values(variacao.attributes ?? {})
           .map((valor) => String(valor))
           .filter(Boolean)

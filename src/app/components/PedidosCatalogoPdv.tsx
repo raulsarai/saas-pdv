@@ -40,6 +40,7 @@ export default function PedidosCatalogoPdv() {
   const [aberto, setAberto] = useState(false);
   const [ativo, setAtivo] = useState<Ativo | null>(null);
   const [mensagem, setMensagem] = useState("");
+  const [mensagemErro, setMensagemErro] = useState(false);
   const ligando = useRef(false);
   const linkProfundoFeito = useRef(false);
 
@@ -131,6 +132,9 @@ export default function PedidosCatalogoPdv() {
     sessionStorage.setItem(CHAVE, JSON.stringify(novoAtivo));
     setAberto(false);
     setMensagem("");
+    setMensagemErro(false);
+
+    fetch(`/api/v1/catalogo/pedidos/${pedido.id}/pdv`, { method: "POST" }).catch(() => null);
 
     if (pedido.status === "new") {
       fetch(`/api/v1/catalogo/pedidos/${pedido.id}`, {
@@ -149,25 +153,36 @@ export default function PedidosCatalogoPdv() {
   }
 
   useEffect(() => {
-    if (linkProfundoFeito.current || pedidos.length === 0 || dados.produtos.length === 0) return;
+    if (linkProfundoFeito.current || dados.produtos.length === 0) return;
 
     const id = new URLSearchParams(window.location.search).get("pedido");
 
-    if (!id) {
-      linkProfundoFeito.current = true;
-      return;
-    }
-
-    const pedido = pedidos.find((item) => item.id === id);
-
     linkProfundoFeito.current = true;
 
-    if (pedido) {
-      carregar(pedido);
-      window.history.replaceState(null, "", window.location.pathname);
-    }
+    if (!id) return;
+
+    window.history.replaceState(null, "", window.location.pathname);
+
+    fetch(`/api/v1/catalogo/pedidos/${id}`, { cache: "no-store" })
+      .then(async (resposta) => {
+        const corpo = await resposta.json().catch(() => null);
+
+        if (!resposta.ok || !corpo?.pedido) throw new Error(corpo?.message ?? "Pedido não encontrado.");
+
+        const pedido = corpo.pedido as Pedido;
+
+        if (pedido.status === "billed" || pedido.status === "canceled") {
+          throw new Error(`O pedido nº ${pedido.numero} já foi encerrado.`);
+        }
+
+        await carregar(pedido);
+      })
+      .catch((falha) => {
+        setMensagemErro(true);
+        setMensagem(falha instanceof Error ? falha.message : "Não foi possível carregar o pedido.");
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pedidos, dados.produtos.length]);
+  }, [dados.produtos.length]);
 
   useEffect(() => {
     if (!ativo || ligando.current || dados.carrinho.length > 0) return;
@@ -195,6 +210,7 @@ export default function PedidosCatalogoPdv() {
         setMensagem(`Pedido nº ${ativo.numero} faturado${venda.numero ? ` na venda nº ${venda.numero}` : ""}.`);
       })
       .catch((falha) => {
+        setMensagemErro(true);
         setMensagem(falha instanceof Error ? falha.message : "Não foi possível ligar o pedido à venda.");
       })
       .finally(() => {
@@ -206,8 +222,17 @@ export default function PedidosCatalogoPdv() {
   if (pedidos.length === 0 && !ativo && !mensagem) return null;
 
   return (
-    <div className="mb-4 space-y-2">
-      {mensagem ? <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{mensagem}</p> : null}
+    <div className="mb-4 space-y-2 text-slate-900">
+      {mensagem ? (
+        <p
+          className={
+            "rounded-2xl px-4 py-3 text-sm font-medium " +
+            (mensagemErro ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-800")
+          }
+        >
+          {mensagem}
+        </p>
+      ) : null}
 
       {ativo ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-purple-50 px-4 py-3 text-sm text-purple-900">

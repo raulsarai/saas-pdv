@@ -199,7 +199,7 @@ export default function CatalogoPublico({ loja, config, categorias, subcategoria
   }, [aberto, carrinhoAberto, pedidoEnviado]);
 
   function abrir(item: Item) {
-    setSelecionada("");
+    setSelecionada(item.variacoes.length === 1 && item.variacoes[0].disponivel ? item.variacoes[0].id : "");
     setQuantidade(1);
     setAvisoPedido("");
     setAberto(item);
@@ -398,6 +398,9 @@ export default function CatalogoPublico({ loja, config, categorias, subcategoria
         config.mostrarPrecos && pedidoEnviado.total > 0 ? `\nTotal: ${brl(pedidoEnviado.total)}` : ""
       }`
     : "";
+
+  const precisaEscolher = (item: Item) =>
+    temVariacoes(item) && !item.variacoes.some((variacao) => variacao.id === selecionada && variacao.disponivel);
 
   const indisponivel = (item: Item) => item.situacao === "esgotado" || item.situacao === "inativo";
   const temVariacoes = (item: Item) =>
@@ -697,10 +700,11 @@ export default function CatalogoPublico({ loja, config, categorias, subcategoria
                   <button
                     type="button"
                     onClick={adicionarAoPedido}
-                    className="flex min-h-[48px] w-full items-center justify-center rounded-xl text-base font-semibold text-white"
+                    disabled={precisaEscolher(aberto)}
+                    className="flex min-h-[48px] w-full items-center justify-center rounded-xl text-base font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-40"
                     style={{ backgroundColor: config.corPrimaria }}
                   >
-                    Adicionar ao pedido
+                    {precisaEscolher(aberto) ? "Escolha uma opção" : "Adicionar ao pedido"}
                   </button>
                 ) : null}
 
@@ -863,7 +867,7 @@ export default function CatalogoPublico({ loja, config, categorias, subcategoria
                     </label>
                     <input
                       type="text"
-                      name="apelido_interno" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                      name="website"
                       tabIndex={-1}
                       autoComplete="off"
                       aria-hidden="true"

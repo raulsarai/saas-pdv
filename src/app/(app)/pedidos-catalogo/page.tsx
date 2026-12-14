@@ -15,6 +15,8 @@ type Pedido = {
   notes: string;
   fulfillment: "pickup" | "delivery";
   total: number;
+  reservedUntil: string | null;
+  reservaExpirada: boolean;
   saleId: string | null;
   canceledReason: string | null;
   createdAt: string;
@@ -41,6 +43,23 @@ function linkWhatsapp(pedido: Pedido, texto: string) {
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 }
 
+const motivosRapidos = [
+  "Produto sem estoque",
+  "Produto indisponível no momento",
+  "Não conseguimos atender o prazo ou o endereço",
+  "Pedido cancelado a pedido do cliente",
+];
+
+function textoCancelamento(pedido: Pedido, motivo: string) {
+  return `Olá, ${pedido.customerName}! Infelizmente não conseguimos concluir o seu pedido nº ${pedido.numero}. Motivo: ${motivo}. Pedimos desculpas pelo transtorno. Se quiser, podemos sugerir outra opção.`;
+}
+
+function textoImprevisto(pedido: Pedido) {
+  const lista = pedido.itens.map((item) => `• ${item.quantidade}x ${item.nome}${item.variacao ? ` (${item.variacao})` : ""}`).join("\n");
+
+  return `Olá, ${pedido.customerName}! Sobre o seu pedido nº ${pedido.numero}:\n${lista}\nTivemos um imprevisto e precisamos combinar um ajuste. Podemos conversar?`;
+}
+
 function textoAviso(pedido: Pedido) {
   const retirada = pedido.fulfillment === "pickup" ? "para retirada" : "para entrega";
 
@@ -58,6 +77,7 @@ export default function PedidosDoCatalogo() {
   const [cancelando, setCancelando] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
   const [ocupado, setOcupado] = useState("");
+  const [avisoCancelamento, setAvisoCancelamento] = useState<{ pedido: Pedido; motivo: string } | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -98,6 +118,12 @@ export default function PedidosDoCatalogo() {
 
       if (!resposta.ok) throw new Error(corpo?.message ?? "Não foi possível atualizar o pedido.");
 
+      if (status === "canceled") {
+        const alvo = pedidos.find((item) => item.id === id);
+
+        if (alvo) setAvisoCancelamento({ pedido: alvo, motivo: razao });
+      }
+
       setCancelando(null);
       setMotivo("");
       await carregar();
@@ -108,8 +134,30 @@ export default function PedidosDoCatalogo() {
     }
   }
 
+  async function renovar(id: string) {
+    setOcupado(id);
+    setErro("");
+
+    try {
+      const resposta = await fetch(`/api/v1/catalogo/pedidos/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ renew: true }),
+      });
+      const corpo = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) throw new Error(corpo?.message ?? "Não foi possível renovar a reserva.");
+
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : "Falha ao renovar.");
+    } finally {
+      setOcupado("");
+    }
+  }
+
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 text-slate-900">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Pedidos do catálogo</h1>
@@ -134,6 +182,26 @@ export default function PedidosDoCatalogo() {
         </div>
       </div>
 
+      {avisoCancelamento ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>Pedido nº {avisoCancelamento.pedido.numero} cancelado. Avise {avisoCancelamento.pedido.customerName} agora.</span>
+          <span className="flex gap-2">
+            <a
+              href={linkWhatsapp(avisoCancelamento.pedido, textoCancelamento(avisoCancelamento.pedido, avisoCancelamento.motivo))}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setAvisoCancelamento(null)}
+              className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700"
+            >
+              Avisar no WhatsApp
+            </a>
+            <button type="button" onClick={() => setAvisoCancelamento(null)} className="px-2 font-semibold text-amber-800">
+              Dispensar
+            </button>
+          </span>
+        </div>
+      ) : null}
+
       {erro ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{erro}</p> : null}
 
       {carregando ? (
@@ -147,7 +215,7 @@ export default function PedidosDoCatalogo() {
             const aberto = pedido.status === "new" || pedido.status === "confirmed" || pedido.status === "ready";
 
             return (
-              <li key={pedido.id} className="min-w-0 rounded-3xl bg-white p-5 shadow-sm">
+              <li key={pedido.id} className="min-w-0 rounded-3xl bg-white p-5 text-slate-900 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-lg font-bold text-slate-900">Pedido nº {pedido.numero}</p>
@@ -164,7 +232,7 @@ export default function PedidosDoCatalogo() {
                   {pedido.notes ? <p className="mt-1 rounded-xl bg-slate-50 px-3 py-2 text-xs">{pedido.notes}</p> : null}
                 </div>
 
-                <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                <ul className="mt-3 divide-y divide-slate-100 text-sm text-slate-800">
                   {pedido.itens.map((item) => (
                     <li key={item.id} className="flex items-start justify-between gap-3 py-1.5">
                       <span className="min-w-0">
@@ -178,8 +246,37 @@ export default function PedidosDoCatalogo() {
 
                 <p className="mt-2 text-right text-base font-bold text-slate-900">Total {brl.format(pedido.total)}</p>
 
-                {pedido.status === "canceled" && pedido.canceledReason ? (
-                  <p className="mt-2 text-xs text-rose-700">Motivo: {pedido.canceledReason}</p>
+                {aberto && pedido.reservedUntil ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className={pedido.reservaExpirada ? "font-semibold text-amber-700" : "text-slate-500"}>
+                      {pedido.reservaExpirada
+                        ? "Reserva expirada: o estoque foi liberado"
+                        : `Estoque reservado até ${new Date(pedido.reservedUntil).toLocaleString("pt-BR")}`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={ocupado === pedido.id}
+                      onClick={() => renovar(pedido.id)}
+                      className="rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                    >
+                      Renovar reserva
+                    </button>
+                  </div>
+                ) : null}
+                {aberto && !pedido.reservedUntil ? <p className="mt-2 text-xs text-slate-500">Estoque reservado sem prazo.</p> : null}
+
+                {pedido.status === "canceled" ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-rose-700">Motivo: {pedido.canceledReason ?? "—"}</p>
+                    <a
+                      href={linkWhatsapp(pedido, textoCancelamento(pedido, pedido.canceledReason ?? "imprevisto na loja"))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                    >
+                      Avisar cliente
+                    </a>
+                  </div>
                 ) : null}
 
                 {aberto ? (
@@ -211,6 +308,14 @@ export default function PedidosDoCatalogo() {
                       </button>
                     ) : null}
                     <a
+                      href={linkWhatsapp(pedido, textoImprevisto(pedido))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-xl bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Avisar imprevisto
+                    </a>
+                    <a
                       href={linkWhatsapp(pedido, textoAviso(pedido))}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -232,7 +337,20 @@ export default function PedidosDoCatalogo() {
                 ) : null}
 
                 {cancelando === pedido.id ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-3 space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      {motivosRapidos.map((texto) => (
+                        <button
+                          key={texto}
+                          type="button"
+                          onClick={() => setMotivo(texto)}
+                          className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          {texto}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                     <input
                       value={motivo}
                       onChange={(evento) => setMotivo(evento.target.value)}
@@ -247,6 +365,7 @@ export default function PedidosDoCatalogo() {
                     >
                       Confirmar cancelamento
                     </button>
+                    </div>
                   </div>
                 ) : null}
               </li>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AuthContext } from '@/server/http/with-auth';
 import { ApiError } from '@/server/http/api-error';
+import { verificarReservas } from '@/server/modules/catalog-orders';
 import {
   existeFuncionario,
   gerentePodeCortesia,
@@ -458,6 +459,13 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
         'Somente o proprietário pode autorizar uso interno nesta loja.',
       );
     }
+  }
+
+  if (!input.courtesy) {
+    await verificarReservas(
+      ctx,
+      input.items.map((item) => ({ variant_id: item.variant_id, quantity: item.quantity })),
+    );
   }
 
   const { data: caixaAberto } = await ctx.supabase

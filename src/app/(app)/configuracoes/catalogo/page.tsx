@@ -34,6 +34,7 @@ type Configuracao = {
   pausedMessage: string;
   howToBuy: string;
   ordersEnabled: boolean;
+  reservationHours: number;
   logoMode: "none" | "store" | "custom";
   logoUrl: string;
   whatsappIncludePrice: boolean;
@@ -400,6 +401,21 @@ export default function ConfiguracoesCatalogo() {
         <h2 className="text-lg font-bold text-slate-900">Situação da loja e como comprar</h2>
         <div className="mt-4 grid gap-3">
           {marcar("ordersEnabled", "Receber pedidos online (carrinho)", "O cliente monta o pedido e envia pelo catálogo. Os pedidos aparecem em Vendas → Pedidos do catálogo.")}
+          <label className={rotuloCampo}>
+            Horas de reserva do estoque (0 = sem prazo)
+            <input
+              type="number"
+              min={0}
+              max={720}
+              value={dados.reservationHours ?? 24}
+              onChange={(evento) => alterar("reservationHours", Math.max(0, Math.min(720, Math.floor(Number(evento.target.value) || 0))) as never)}
+              className={classeInput}
+              disabled={!dados.ordersEnabled}
+            />
+            <span className="text-xs font-normal text-slate-500">
+              Enquanto o pedido estiver em aberto e dentro do prazo, o estoque fica separado e não aparece para outros clientes nem para venda direta.
+            </span>
+          </label>
           {marcar("paused", "Catálogo em pausa", "Mostra um aviso no topo e esconde os botões de pedido. Os produtos continuam visíveis.")}
           <label className={rotuloCampo}>
             Mensagem de pausa

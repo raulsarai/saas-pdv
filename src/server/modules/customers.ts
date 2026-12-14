@@ -15,7 +15,15 @@ export const customerSchema = z.object({
       const digitos = valor.replace(/\D/g, '');
       return digitos === '' || digitos.length === 11 || digitos.length === 14;
     }, 'CPF deve ter 11 dígitos e CNPJ deve ter 14 dígitos.'),
-  telefone: texto(20),
+  telefone: z
+    .string()
+    .trim()
+    .max(20)
+    .default('')
+    .refine((valor) => {
+      const digitos = valor.replace(/\D/g, '');
+      return digitos.length === 11 && digitos[2] === '9';
+    }, 'Informe um celular válido com DDD, por exemplo (11) 99999-9999.'),
   email: z
     .string()
     .trim()

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { brl, classeInput, hojeLocal } from "../lib/dominio";
 import SelectBusca from "./SelectBusca";
+import CampoNumero from "./CampoNumero";
 import type { Produto } from "../lib/dominio";
 import { calcularCustoUnitario, precoProduto } from "../lib/dominio";
 import {
@@ -73,6 +74,10 @@ export default function Promocoes() {
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [alternandoId, setAlternandoId] = useState<string | null>(null);
+  const alternandoRef = useRef(false);
+  const [modalAtivacao, setModalAtivacao] = useState(false);
+  const [ativaOriginal, setAtivaOriginal] = useState(true);
 
   useEffect(() => {
     fetch("/api/v1/products", { cache: "no-store" })
@@ -157,7 +162,7 @@ export default function Promocoes() {
     setErro("");
   }
 
-  async function salvar() {
+  async function salvar(ativa: boolean) {
     setErro("");
     setAviso("");
 
@@ -188,7 +193,7 @@ export default function Promocoes() {
         valor: Number(valor.toFixed(2)),
         inicio,
         fim: fim || null,
-        ativa: true,
+        ativa,
         max_por_venda: maxPorVenda,
         teto_campanha: teto,
         preco_minimo: calculo.minimo,
@@ -196,7 +201,13 @@ export default function Promocoes() {
         alvoId: escopo === "variacao" ? variacaoId : alvoId,
       });
 
-      setAviso(editando ? "Promoção atualizada." : "Promoção criada.");
+      setAviso(
+        editando
+          ? "Promoção atualizada."
+          : ativa
+            ? "Promoção criada e ativada."
+            : "Promoção criada como inativa.",
+      );
       limpar();
       await carregar();
     } catch (falha) {
@@ -206,11 +217,34 @@ export default function Promocoes() {
     }
   }
 
+  async function alternar(item: Promocao) {
+    if (alternandoRef.current) return;
+
+    alternandoRef.current = true;
+    setAlternandoId(item.id);
+    setErro("");
+    setAviso("");
+
+    try {
+      await alternarPromocao(item.id, !item.ativa);
+      await carregar();
+      setAviso(item.ativa ? "Promoção pausada." : "Promoção ativada.");
+    } catch (falha) {
+      setErro(
+        falha instanceof Error ? falha.message : "Falha ao alterar a promoção.",
+      );
+    } finally {
+      alternandoRef.current = false;
+      setAlternandoId(null);
+    }
+  }
+
   function editar(item: Promocao) {
     const alvo = item.promotion_targets[0];
     const escopoSalvo = (alvo?.escopo ?? "produto") as Escopo;
 
     setEditando(item.id);
+    setAtivaOriginal(item.ativa);
     setNome(item.nome);
     setTipo(item.tipo);
     setValor(item.valor);
@@ -379,12 +413,22 @@ export default function Promocoes() {
 
           <label className="text-sm font-medium text-slate-700">
             {tipo === "percentual" ? "Desconto (%)" : "Preço promocional (R$)"}
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={valor}
-              onChange={(evento) => setValor(Number(evento.target.value) || 0)}
+            <CampoNumero
+              valor={valor}
+              aoAlterar={setValor}
+              decimais={2}
+              selecionarAoFocar
+              className={classeInput + " mt-1 w-full"}
+            />
+          </label>
+
+          <label className="text-sm font-medium text-slate-700">
+            Máximo por venda (0 = sem limite)
+            <CampoNumero
+              valor={maxPorVenda}
+              aoAlterar={setMaxPorVenda}
+              decimais={0}
+              selecionarAoFocar
               className={classeInput + " mt-1 w-full"}
             />
           </label>
@@ -410,35 +454,23 @@ export default function Promocoes() {
           </label>
 
           <label className="text-sm font-medium text-slate-700">
-            Máximo por venda (0 = sem limite)
-            <input
-              type="number"
-              min={0}
-              value={maxPorVenda}
-              onChange={(evento) => setMaxPorVenda(Number(evento.target.value) || 0)}
-              className={classeInput + " mt-1 w-full"}
-            />
-          </label>
-
-          <label className="text-sm font-medium text-slate-700">
             Teto da campanha em unidades (0 = sem teto)
-            <input
-              type="number"
-              min={0}
-              value={teto}
-              onChange={(evento) => setTeto(Number(evento.target.value) || 0)}
+            <CampoNumero
+              valor={teto}
+              aoAlterar={setTeto}
+              decimais={0}
+              selecionarAoFocar
               className={classeInput + " mt-1 w-full"}
             />
           </label>
 
           <label className="text-sm font-medium text-slate-700">
             Piso de margem (%)
-            <input
-              type="number"
-              min={0}
-              max={90}
-              value={piso}
-              onChange={(evento) => setPiso(Number(evento.target.value) || 0)}
+            <CampoNumero
+              valor={piso}
+              aoAlterar={setPiso}
+              decimais={2}
+              selecionarAoFocar
               className={classeInput + " mt-1 w-full"}
             />
           </label>
@@ -477,7 +509,13 @@ export default function Promocoes() {
         <div className="mt-4 flex gap-2">
           <button
             type="button"
-            onClick={salvar}
+            onClick={() => {
+              if (editando) {
+                void salvar(ativaOriginal);
+                return;
+              }
+              setModalAtivacao(true);
+            }}
             disabled={salvando}
             className="rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-60"
           >
@@ -530,29 +568,39 @@ export default function Promocoes() {
                   </span>
                   <button
                     type="button"
-                    onClick={async () => {
-                      await alternarPromocao(item.id, !item.ativa);
-                      await carregar();
-                    }}
-                    className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700"
+                    onClick={() => alternar(item)}
+                    disabled={alternandoId !== null}
+                    aria-busy={alternandoId === item.id}
+                    className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 transition disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {item.ativa ? "Pausar" : "Ativar"}
+                    {alternandoId === item.id ? (
+                      <>
+                        <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+                        {item.ativa ? "Pausando..." : "Ativando..."}
+                      </>
+                    ) : item.ativa ? (
+                      "Pausar"
+                    ) : (
+                      "Ativar"
+                    )}
                   </button>
                   <button
                     type="button"
                     onClick={() => editar(item)}
-                    className="rounded-lg bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-800"
+                    disabled={alternandoId === item.id}
+                    className="rounded-lg bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Editar
                   </button>
                   <button
                     type="button"
+                    disabled={alternandoId === item.id}
                     onClick={async () => {
                       if (!confirm("Excluir esta promoção?")) return;
                       await excluirPromocao(item.id);
                       await carregar();
                     }}
-                    className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700"
+                    className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Excluir
                   </button>
@@ -562,6 +610,58 @@ export default function Promocoes() {
           )}
         </div>
       </div>
+
+      {modalAtivacao ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-ativacao"
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
+          >
+            <h3 id="titulo-ativacao" className="text-lg font-bold text-slate-900">
+              Ativar esta promoção?
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              Toda promoção é criada como inativa. Você pode ativá-la agora ou deixar pausada para revisar depois.
+            </p>
+
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalAtivacao(false);
+                  void salvar(false);
+                }}
+                disabled={salvando}
+                className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Criar inativa
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalAtivacao(false);
+                  void salvar(true);
+                }}
+                disabled={salvando}
+                className="rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-60"
+              >
+                Criar e ativar
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setModalAtivacao(false)}
+              disabled={salvando}
+              className="mt-3 w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-700"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

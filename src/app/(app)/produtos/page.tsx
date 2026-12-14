@@ -27,6 +27,7 @@ import KitDoProduto from "../../components/KitDoProduto";
 import CampoSku from "../../components/CampoSku";
 import ValorDaCompra from "../../components/ValorDaCompra";
 import SelectBusca from "../../components/SelectBusca";
+import Paginacao from "../../components/Paginacao";
 import { useDados } from "../../dados/DadosProvider";
 
 export default function PaginaProdutos() {
@@ -77,6 +78,16 @@ export default function PaginaProdutos() {
 
   const [usaVariacoes, setUsaVariacoes] = useState(false);
   const [aguardandoSalvar, setAguardandoSalvar] = useState(false);
+  const TAM_PAGINA_PRODUTOS = 20;
+  const [paginaProdutos, setPaginaProdutos] = useState(1);
+  const paginaProdutosSegura = Math.min(
+    paginaProdutos,
+    Math.max(1, Math.ceil(produtos.length / TAM_PAGINA_PRODUTOS)),
+  );
+  const produtosPaginados = produtos.slice(
+    (paginaProdutosSegura - 1) * TAM_PAGINA_PRODUTOS,
+    paginaProdutosSegura * TAM_PAGINA_PRODUTOS,
+  );
 
   useEffect(() => {
     setUsaVariacoes(
@@ -507,9 +518,10 @@ export default function PaginaProdutos() {
 
               </>
               ) : produto.variacoes[0] ? (
-                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
                   <Campo rotulo="Código SKU">
                     <CampoSku
+                      classeEntrada="min-w-0 flex-1"
                       variacaoId={produto.variacoes[0].id}
                       valor={produto.variacoes[0].sku}
                       desabilitado={!ativo("sku")}
@@ -822,7 +834,7 @@ export default function PaginaProdutos() {
                   </tr>
                 </thead>
                 <tbody>
-                  {produtos.map((item) => {
+                  {produtosPaginados.map((item) => {
                     const varejo = calcularPrecificacao(item, "varejo");
                     const atacado = calcularPrecificacao(item, "atacado");
 
@@ -965,6 +977,13 @@ export default function PaginaProdutos() {
               </table>
             </div>
           )}
+
+          <Paginacao
+            pagina={paginaProdutosSegura}
+            total={produtos.length}
+            porPagina={TAM_PAGINA_PRODUTOS}
+            aoMudar={setPaginaProdutos}
+          />
         </div>
       </>
   );

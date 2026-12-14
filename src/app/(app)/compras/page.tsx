@@ -8,9 +8,17 @@ import type { ItemCompra } from "../../lib/compras";
 import { Campo } from "../../components/ui";
 import SeletorBusca from "../../components/SeletorBusca";
 
-type Linha = ItemCompra & { produtoId: string };
+type Linha = ItemCompra & { produtoId: string; uid: string };
 
-const linhaVazia: Linha = { produtoId: "", variant_id: "", quantidade: 1, custo_unitario: 0 };
+function novaLinha(): Linha {
+  return {
+    uid: crypto.randomUUID(),
+    produtoId: "",
+    variant_id: "",
+    quantidade: 1,
+    custo_unitario: 0,
+  };
+}
 
 export default function ComprasPage() {
   const { produtos, fornecedores } = useDados();
@@ -22,7 +30,7 @@ export default function ComprasPage() {
   const [frete, setFrete] = useState(0);
   const [desconto, setDesconto] = useState(0);
   const [observacoes, setObservacoes] = useState("");
-  const [linhas, setLinhas] = useState<Linha[]>([{ ...linhaVazia }]);
+  const [linhas, setLinhas] = useState<Linha[]>(() => [novaLinha()]);
   const [chave, setChave] = useState(() => crypto.randomUUID());
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState("");
@@ -46,6 +54,12 @@ export default function ComprasPage() {
       atual.map((linha, posicao) =>
         posicao === indice ? { ...linha, produtoId, variant_id: "" } : linha,
       ),
+    );
+  }
+
+  function removerLinha(uid: string) {
+    setLinhas((atual) =>
+      atual.length <= 1 ? atual : atual.filter((linha) => linha.uid !== uid),
     );
   }
 
@@ -78,7 +92,7 @@ export default function ComprasPage() {
       });
 
       setMensagem("Compra registrada e estoque atualizado.");
-      setLinhas([{ ...linhaVazia }]);
+      setLinhas([novaLinha()]);
       setDocumento("");
       setNumero("");
       setSerie("");
@@ -165,7 +179,22 @@ export default function ComprasPage() {
             const produto = produtos.find((item) => item.id === linha.produtoId);
 
             return (
-              <div key={indice} className="grid gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div key={linha.uid} className="grid gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="flex items-center justify-between sm:col-span-2 xl:col-span-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Item {indice + 1}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => removerLinha(linha.uid)}
+                    disabled={salvando || linhas.length <= 1}
+                    aria-label={`Remover item ${indice + 1}`}
+                    className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Remover
+                  </button>
+                </div>
+
                 <div className="min-w-0">
                   <label className="mb-1 block text-xs font-medium text-slate-600">Produto</label>
                   <SeletorBusca
@@ -228,7 +257,7 @@ export default function ComprasPage() {
 
         <button
           type="button"
-          onClick={() => setLinhas((atual) => [...atual, { ...linhaVazia }])}
+          onClick={() => setLinhas((atual) => [...atual, novaLinha()])}
           className="mt-4 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
           Adicionar item

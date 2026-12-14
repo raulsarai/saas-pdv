@@ -6,6 +6,7 @@ import {
 } from "../../lib/dominio";
 import { Miniatura, Card, BarraLista } from "../../components/ui";
 import { useDados } from "../../dados/DadosProvider";
+import PainelPromocoes from "../../components/PainelPromocoes";
 
 export default function PaginaDashboard() {
   const {
@@ -110,6 +111,8 @@ export default function PaginaDashboard() {
             valor={String(indicadores.unidadesEstoque)}
           />
         </div>
+
+        <PainelPromocoes />
 
         {config.comercial.metaMensal > 0 ? (
           <div className="rounded-3xl bg-white p-6 shadow-sm">

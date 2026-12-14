@@ -120,3 +120,42 @@ export async function listarCampanhas() {
 
   return data ?? [];
 }
+
+export async function atualizarCampanha(
+  id: string,
+  dados: { nome: string; mensagem: string; publico: PublicoCampanha },
+) {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("campaigns")
+    .update(dados)
+    .eq("id", id)
+    .select("id");
+
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Campanha não encontrada ou sem permissão.");
+}
+
+export async function alternarCampanha(id: string, ativo: boolean) {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("campaigns")
+    .update({ ativo })
+    .eq("id", id)
+    .select("id");
+
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Campanha não encontrada ou sem permissão.");
+}
+
+export async function excluirCampanha(id: string) {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("campaigns")
+    .delete()
+    .eq("id", id)
+    .select("id");
+
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Campanha não encontrada ou sem permissão.");
+}

@@ -7,8 +7,10 @@ type CampoNumeroProps = {
   aoAlterar: (valor: number) => void;
   decimais?: number;
   minimo?: number;
+  maximo?: number;
   placeholder?: string;
   className?: string;
+  selecionarAoFocar?: boolean;
 };
 
 function formatarValor(valor: number, decimais: number) {
@@ -35,8 +37,10 @@ export default function CampoNumero({
   aoAlterar,
   decimais = 2,
   minimo = 0,
+  maximo,
   placeholder,
   className = "",
+  selecionarAoFocar = false,
 }: CampoNumeroProps) {
   const [texto, setTexto] = useState(() => formatarValor(valor, decimais));
   const focado = useRef(false);
@@ -72,6 +76,8 @@ export default function CampoNumero({
       limpo = `${partes[0]},${partes[1].slice(0, decimais)}`;
     }
 
+    if (maximo !== undefined && converterTexto(limpo) > maximo) return;
+
     setTexto(limpo);
 
     const valorConvertido = converterTexto(limpo);
@@ -83,7 +89,10 @@ export default function CampoNumero({
     focado.current = false;
 
     const valorConvertido = converterTexto(evento.target.value);
-    const valorFinal = Math.max(minimo, valorConvertido);
+    const valorFinal = Math.min(
+      maximo ?? Number.POSITIVE_INFINITY,
+      Math.max(minimo, valorConvertido),
+    );
 
     setTexto(formatarValor(valorFinal, decimais));
     aoAlterar(valorFinal);
@@ -94,8 +103,13 @@ export default function CampoNumero({
       inputMode="decimal"
       value={texto}
       placeholder={placeholder}
-      onFocus={() => {
+      onFocus={(evento) => {
         focado.current = true;
+
+        if (selecionarAoFocar) {
+          const alvo = evento.target;
+          requestAnimationFrame(() => alvo.select());
+        }
       }}
       onChange={alterar}
       onBlur={aoSair}

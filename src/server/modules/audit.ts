@@ -19,6 +19,9 @@ type AuditRow = {
 const rotulos: Record<string, string> = {
   'sale.cancel': 'Cancelou uma venda',
   'stock.adjust': 'Ajustou o estoque',
+  'stock.loss': 'Baixa de perda no estoque',
+  'customer.consent': 'Alterou o consentimento do cliente',
+  'commission_rules.update': 'Atualizou as regras de comissão',
 };
 
 export async function getAuditLogs(ctx: AuthContext, limit: number) {

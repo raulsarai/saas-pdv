@@ -18,8 +18,6 @@ const grupos = [
       { href: "/clientes", label: "Clientes" },
       { href: "/fidelidade", label: "Fidelidade" },
       { href: "/comissoes", label: "Comissões" },
-      { href: "/relatorios", label: "Relatórios" },
-      { href: "/relatorios/promocoes", label: "Promoções" },
     ],
   },
   {
@@ -30,6 +28,7 @@ const grupos = [
       { href: "/insumos", label: "Insumos" },
       { href: "/fornecedores", label: "Fornecedores" },
       { href: "/compras", label: "Compras" },
+      { href: "/perdas", label: "Baixa de perdas" },
       { href: "/promocoes", label: "Promoções" },
     ],
   },
@@ -44,10 +43,19 @@ const grupos = [
   },
 ];
 
+const todosHrefs = grupos.flatMap((grupo) =>
+  grupo.itens.map((item) => item.href),
+);
+
 function itemAtivo(pathname: string, href: string) {
-  return href === "/configuracoes"
-    ? pathname === href
-    : pathname.startsWith(href);
+  const corresponde = (alvo: string) =>
+    pathname === alvo || pathname.startsWith(alvo + "/");
+
+  if (!corresponde(href)) return false;
+
+  return !todosHrefs.some(
+    (outro) => outro.length > href.length && corresponde(outro),
+  );
 }
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -188,6 +196,17 @@ export default function Shell({ children }: { children: ReactNode }) {
                 }`}
               >
                 Dashboard
+              </Link>
+
+              <Link
+                href="/relatorios"
+                className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+                  pathname.startsWith("/relatorios")
+                    ? "bg-white text-purple-700"
+                    : "text-white/90 hover:bg-white/15"
+                }`}
+              >
+                Relatórios
               </Link>
 
               {grupos.map((grupo) => {

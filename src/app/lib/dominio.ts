@@ -130,6 +130,13 @@ export type ItemCupom = {
   total: number;
 };
 
+export type CancelamentoCupom = {
+  motivo: string;
+  por: string;
+  papel: string;
+  em: string;
+};
+
 export type Cupom = {
   id: string;
   numero: number;
@@ -140,6 +147,8 @@ export type Cupom = {
   subtotal: number;
   desconto: number;
   total: number;
+  cancelada?: boolean;
+  cancelamento?: CancelamentoCupom;
 };
 
 export type AvisoCupom = {
@@ -455,6 +464,12 @@ export type Configuracoes = {
     margemAtacado: number;
     estoqueBaixo: number;
     descontoMaximo: number;
+  descontoFuncionario: { funcionario: number; gerente: number; owner: number };
+    gerenteAutorizaCortesia: boolean;
+    gerenteConfiguraDescontoFuncionario: boolean;
+    gerentePodeBaixarPerdas: boolean;
+    gerentePodeCancelarVenda: boolean;
+    funcionarioPodeCancelarVenda: boolean;
     metaMensal: number;
     vendaVarejo: boolean;
     vendaAtacado: boolean;
@@ -504,6 +519,12 @@ export const configuracoesPadrao: Configuracoes = {
     margemAtacado: 20,
     estoqueBaixo: 2,
     descontoMaximo: 100,
+    descontoFuncionario: { funcionario: 30, gerente: 50, owner: 100 },
+    gerenteAutorizaCortesia: true,
+    gerenteConfiguraDescontoFuncionario: false,
+    gerentePodeBaixarPerdas: true,
+    gerentePodeCancelarVenda: true,
+    funcionarioPodeCancelarVenda: false,
     metaMensal: 0,
     vendaVarejo: true,
     vendaAtacado: true,

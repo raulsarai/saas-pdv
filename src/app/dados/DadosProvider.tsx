@@ -135,6 +135,18 @@ function useLogicaDados() {
   const [cliente, setCliente] = useState("");
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("Pix");
   const [desconto, setDesconto] = useState(0);
+  const [descontoFuncionario, setDescontoFuncionario] = useState(0);
+  const [cortesia, setCortesia] = useState(false);
+  const [motivoCortesia, setMotivoCortesia] = useState('');
+  const [autorizacaoCortesia, setAutorizacaoCortesia] = useState<
+    { email: string; senha: string } | null
+  >(null);
+  const [funcionarioDesconto, setFuncionarioDesconto] = useState<
+    { membroId: string; nome: string; papel: 'owner' | 'manager' | 'cashier' } | null
+  >(null);
+  const [autorizacaoFuncionario, setAutorizacaoFuncionario] = useState<
+    { email: string; senha: string } | null
+  >(null);
   const [cashbackDisponivel, setCashbackDisponivel] = useState(0);
   const [usarCashback, setUsarCashback] = useState(false);
   const [cashbackValor, setCashbackValor] = useState(0);
@@ -1231,7 +1243,14 @@ function useLogicaDados() {
   const descontoAplicado = promocaoAtiva
     ? 0
     : Math.min(desconto, subtotalCarrinho * (config.comercial.descontoMaximo / 100));
-  const totalCarrinho = subtotalCarrinho - descontoAplicado;
+  const descontoFuncionarioPct = Math.min(Math.max(descontoFuncionario, 0), 100);
+  const descontoFuncionarioValor = Number(
+    Math.min(
+      (subtotalCarrinho * descontoFuncionarioPct) / 100,
+      Math.max(subtotalCarrinho - descontoAplicado, 0),
+    ).toFixed(2),
+  );
+  const totalCarrinho = Math.max(subtotalCarrinho - descontoAplicado - descontoFuncionarioValor, 0);
 
   const inicioPeriodo = useMemo(() => {
     if (!hoje) return "";
@@ -1377,7 +1396,8 @@ function useLogicaDados() {
           return encontrado ? imagemDoProduto(encontrado) : "";
         })(),
       }))
-      .sort((a, b) => b.faturamento - a.faturamento)
+      .filter((item) => item.quantidade !== 0 || Math.abs(item.faturamento) > 0.004)
+        .sort((a, b) => b.faturamento - a.faturamento)
       .slice(0, 8);
 
     const listaAtributos = Array.from(porAtributo.entries()).map(
@@ -1492,7 +1512,7 @@ function useLogicaDados() {
       }),
     );
 
-    const cuponsNoPeriodo = new Set(vendasPeriodo.map((venda) => venda.cupomId))
+    const cuponsNoPeriodo = new Set(vendasPeriodo.filter((venda) => venda.quantidade > 0).map((venda) => venda.cupomId))
       .size;
 
     return {
@@ -2613,6 +2633,30 @@ function useLogicaDados() {
       return;
     }
 
+    if (cortesia) {
+      if (funcionarioDesconto || descontoFuncionarioValor > 0) {
+        setErroPdv('Uso interno não pode ser combinado com desconto de funcionário.');
+        return;
+      }
+
+      if (!motivoCortesia.trim() || !autorizacaoCortesia) {
+        setErroPdv('Autorize o uso interno com motivo e senha do administrador.');
+        return;
+      }
+    }
+
+    if (descontoFuncionarioValor > 0) {
+      if (!funcionarioDesconto || !autorizacaoFuncionario) {
+        setErroPdv('Autorize o desconto de funcionário antes de finalizar.');
+        return;
+      }
+
+      if (promocaoAtiva) {
+        setErroPdv('Desconto de funcionário não pode ser usado com promoção.');
+        return;
+      }
+    }
+
     const itens = carrinho.flatMap((item) => {
       const produtoItem = produtos.find((p) => p.id === item.produtoId);
       const variacaoItem = produtoItem?.variacoes.find(
@@ -2663,17 +2707,26 @@ function useLogicaDados() {
         body: JSON.stringify({
           idempotencyKey: chaveVenda.current,
           customerName: cliente.trim() || null,
-          discount: Number(descontoAplicado.toFixed(2)),
+          discount: Number((cortesia ? subtotalCarrinho : descontoAplicado).toFixed(2)),
+          courtesy: cortesia,
+          courtesyReason: cortesia ? motivoCortesia.trim() : null,
+          employeeDiscount: descontoFuncionarioValor,
+          employeeDiscountPct: Number(descontoFuncionarioPct.toFixed(2)),
+          employeeUserId: funcionarioDesconto?.membroId ?? null,
+          employeeName: funcionarioDesconto?.nome ?? null,
+          employeeRole: funcionarioDesconto?.papel ?? null,
+          adminEmail: autorizacaoFuncionario?.email ?? null,
+          adminSenha: autorizacaoFuncionario?.senha ?? null,
           items: itens,
           payments:
             cashbackAplicado > 0
               ? [
                   { method: "Cashback", amount: cashbackAplicado },
                   ...(restantePagamento > 0
-                    ? [{ method: formaPagamento, amount: restantePagamento }]
+                    ? [{ method: cortesia ? 'Cortesia' : formaPagamento, amount: restantePagamento }]
                     : []),
                 ]
-              : [{ method: formaPagamento, amount: Number(totalCarrinho.toFixed(2)) }],
+              : [{ method: formaPagamento, amount: cortesia ? 0 : Number(totalCarrinho.toFixed(2)) }],
         }),
       });
 
@@ -2702,6 +2755,12 @@ function useLogicaDados() {
       setCarrinho([]);
       setCliente("");
       setDesconto(0);
+      setDescontoFuncionario(0);
+      setFuncionarioDesconto(null);
+      setCortesia(false);
+      setMotivoCortesia('');
+      setAutorizacaoCortesia(null);
+      setAutorizacaoFuncionario(null);
       setUsarCashback(false);
       setCashbackValor(0);
       setCashbackDisponivel(0);
@@ -2913,6 +2972,19 @@ function useLogicaDados() {
     setFormaPagamento,
     desconto,
     setDesconto,
+    descontoFuncionario,
+    setDescontoFuncionario,
+    descontoFuncionarioValor,
+    funcionarioDesconto,
+    setFuncionarioDesconto,
+    autorizacaoFuncionario,
+    setAutorizacaoFuncionario,
+    cortesia,
+    setCortesia,
+    motivoCortesia,
+    setMotivoCortesia,
+    autorizacaoCortesia,
+    setAutorizacaoCortesia,
     cashbackDisponivel,
     promocaoAtiva,
     economiaPromocao,

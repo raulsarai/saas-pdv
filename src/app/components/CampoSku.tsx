@@ -162,11 +162,13 @@ export default function CampoSku({
   valor,
   desabilitado,
   aoAlterar,
+  classeEntrada = "w-36",
 }: {
   variacaoId: string;
   valor: string;
   desabilitado: boolean;
   aoAlterar: (sku: string) => void;
+  classeEntrada?: string;
 }) {
   const { produto, produtos } = useDados();
   const [lendo, setLendo] = useState(false);
@@ -205,7 +207,7 @@ export default function CampoSku({
   }
 
   return (
-    <div>
+    <div className="min-w-0">
       <div className="flex items-center gap-1">
         <input
           value={valor}
@@ -214,7 +216,7 @@ export default function CampoSku({
           onKeyDown={(evento) => {
             if (evento.key === "Enter") evento.preventDefault();
           }}
-          className={classeInput + " w-36"}
+          className={classeInput + " " + classeEntrada}
           placeholder="SKU ou código"
         />
 
@@ -223,7 +225,7 @@ export default function CampoSku({
           disabled={desabilitado}
           onClick={() => setLendo(true)}
           title="Ler código de barras com a câmera"
-          className="rounded-lg bg-sky-100 px-2 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-40"
+          className="shrink-0 whitespace-nowrap rounded-lg bg-sky-100 px-2 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Câmera
         </button>
@@ -233,7 +235,7 @@ export default function CampoSku({
           disabled={desabilitado}
           onClick={gerar}
           title="Gerar um SKU automático"
-          className="rounded-lg bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+          className="shrink-0 whitespace-nowrap rounded-lg bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Gerar
         </button>

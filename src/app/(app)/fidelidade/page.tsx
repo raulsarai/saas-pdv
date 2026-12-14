@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { brl, classeInput } from "../../lib/dominio";
 import {
   carregarFidelidade,
+  alternarCampanha,
+  atualizarCampanha,
   criarCampanha,
+  excluirCampanha,
   listarCampanhas,
   listarMovimentos,
   obterTenantId,
@@ -13,8 +16,10 @@ import {
 } from "../../lib/fidelidade";
 import type { ContatoCampanha, PublicoCampanha } from "../../lib/fidelidade";
 import { Campo } from "../../components/ui";
+import CampoNumero from "../../components/CampoNumero";
 import SeletorBusca from "../../components/SeletorBusca";
 import AutomacoesCrm from "../../components/AutomacoesCrm";
+import { confirmar } from "../../lib/dialogo";
 
 const publicos: { valor: PublicoCampanha; rotulo: string }[] = [
   { valor: "todos", rotulo: "Todos os clientes" },
@@ -22,6 +27,14 @@ const publicos: { valor: PublicoCampanha; rotulo: string }[] = [
   { valor: "inativos", rotulo: "Sem comprar há 90 dias" },
   { valor: "top", rotulo: "Compradores recentes" },
 ];
+
+type CampanhaSalva = {
+  id: string;
+  nome: string;
+  mensagem: string;
+  publico: string;
+  ativo: boolean;
+};
 
 export default function FidelidadePage() {
   const [tenantId, setTenantId] = useState("");
@@ -38,6 +51,8 @@ export default function FidelidadePage() {
   const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [editandoCampanha, setEditandoCampanha] = useState<string | null>(null);
+  const [processandoCampanha, setProcessandoCampanha] = useState<string | null>(null);
 
   useEffect(() => {
     obterTenantId()
@@ -93,13 +108,91 @@ export default function FidelidadePage() {
     setAviso("");
 
     try {
-      await criarCampanha({ tenantId, nome, mensagem, publico });
-      setAviso("Campanha criada.");
+      if (editandoCampanha) {
+        await atualizarCampanha(editandoCampanha, {
+          nome: nome.trim(),
+          mensagem: mensagem.trim(),
+          publico,
+        });
+        setAviso("Campanha atualizada.");
+      } else {
+        await criarCampanha({ tenantId, nome, mensagem, publico });
+        setAviso("Campanha criada.");
+      }
+
+      setEditandoCampanha(null);
       setNome("");
       setMensagem("");
       setCampanhas(await listarCampanhas());
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : "Falha ao criar campanha.");
+    }
+  }
+
+  function editarCampanha(campanha: CampanhaSalva) {
+    setErro("");
+    setAviso("");
+    setEditandoCampanha(campanha.id);
+    setNome(campanha.nome);
+    setMensagem(campanha.mensagem);
+    setPublico(campanha.publico as PublicoCampanha);
+    document
+      .getElementById("form-campanha")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function cancelarEdicaoCampanha() {
+    setEditandoCampanha(null);
+    setNome("");
+    setMensagem("");
+    setErro("");
+  }
+
+  async function alternarAtiva(campanha: CampanhaSalva) {
+    if (processandoCampanha) return;
+
+    setProcessandoCampanha(campanha.id);
+    setErro("");
+    setAviso("");
+
+    try {
+      await alternarCampanha(campanha.id, !campanha.ativo);
+      setCampanhas(await listarCampanhas());
+      setAviso(campanha.ativo ? "Campanha inativada." : "Campanha ativada.");
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : "Falha ao alterar a campanha.");
+    } finally {
+      setProcessandoCampanha(null);
+    }
+  }
+
+  async function removerCampanha(campanha: CampanhaSalva) {
+    if (processandoCampanha) return;
+
+    const confirmado = await confirmar({
+      titulo: "Excluir campanha?",
+      mensagem: campanha.nome + " será removida. Essa ação não pode ser desfeita.",
+      confirmarTexto: "Excluir",
+      perigo: true,
+    });
+
+    if (!confirmado) return;
+
+    setProcessandoCampanha(campanha.id);
+    setErro("");
+    setAviso("");
+
+    try {
+      await excluirCampanha(campanha.id);
+
+      if (editandoCampanha === campanha.id) cancelarEdicaoCampanha();
+
+      setCampanhas(await listarCampanhas());
+      setAviso("Campanha excluída.");
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : "Falha ao excluir a campanha.");
+    } finally {
+      setProcessandoCampanha(null);
     }
   }
 
@@ -142,32 +235,33 @@ export default function FidelidadePage() {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <Campo rotulo="Percentual (%)">
-              <input
-                type="number"
-                min={0}
-                max={30}
-                step="0.5"
-                value={percentual}
-                onChange={(evento) => setPercentual(Number(evento.target.value) || 0)}
+              <CampoNumero
+                valor={percentual}
+                aoAlterar={setPercentual}
+                decimais={1}
+                maximo={30}
+                selecionarAoFocar
                 className={classeInput}
               />
             </Campo>
             <Campo rotulo="Validade (dias)">
-              <input
-                type="number"
-                min={1}
-                value={validade}
-                onChange={(evento) => setValidade(Number(evento.target.value) || 1)}
+              <CampoNumero
+                valor={validade}
+                aoAlterar={setValidade}
+                decimais={0}
+                minimo={1}
+                maximo={365}
+                selecionarAoFocar
                 className={classeInput}
               />
             </Campo>
             <Campo rotulo="Resgate mínimo">
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={minimo}
-                onChange={(evento) => setMinimo(Number(evento.target.value) || 0)}
+              <CampoNumero
+                valor={minimo}
+                aoAlterar={setMinimo}
+                decimais={2}
+                maximo={10000}
+                selecionarAoFocar
                 className={classeInput}
               />
             </Campo>
@@ -220,7 +314,20 @@ export default function FidelidadePage() {
       </div>
 
       <div className="rounded-3xl bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Nova campanha</h2>
+        <div id="form-campanha" className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-900">
+            {editandoCampanha ? "Editar campanha" : "Nova campanha"}
+          </h2>
+          {editandoCampanha ? (
+            <button
+              type="button"
+              onClick={cancelarEdicaoCampanha}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar edição
+            </button>
+          ) : null}
+        </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Nome da campanha">
@@ -260,7 +367,7 @@ export default function FidelidadePage() {
             disabled={!tenantId}
             className="rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white hover:bg-purple-700 disabled:opacity-60"
           >
-            Criar campanha
+            {editandoCampanha ? "Salvar alterações" : "Criar campanha"}
           </button>
         </div>
 
@@ -292,9 +399,52 @@ export default function FidelidadePage() {
 
           <div className="mt-4 divide-y divide-slate-100">
             {campanhas.map((campanha) => (
-              <div key={campanha.id} className="py-3">
-                <p className="text-sm font-semibold text-slate-900">{campanha.nome}</p>
-                <p className="text-xs text-slate-500">{campanha.mensagem}</p>
+              <div
+                key={campanha.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div className={`min-w-0 flex-1 ${campanha.ativo === false ? "opacity-60" : ""}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{campanha.nome}</p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        campanha.ativo === false
+                          ? "bg-slate-100 text-slate-600"
+                          : "bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {campanha.ativo === false ? "Inativa" : "Ativa"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">{campanha.mensagem}</p>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => editarCampanha(campanha)}
+                    disabled={processandoCampanha === campanha.id}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => alternarAtiva(campanha)}
+                    disabled={processandoCampanha === campanha.id}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                  >
+                    {campanha.ativo === false ? "Ativar" : "Inativar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removerCampanha(campanha)}
+                    disabled={processandoCampanha === campanha.id}
+                    className="rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                  >
+                    Excluir
+                  </button>
+                </div>
               </div>
             ))}
           </div>

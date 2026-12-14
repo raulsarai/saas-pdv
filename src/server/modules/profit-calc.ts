@@ -96,7 +96,14 @@ function acumular(mapa: Mapa, chave: string, nome: string, vendaId: string, parc
 }
 
 function paraLinhas(mapa: Mapa) {
-  return [...mapa.entries()].map(([chave, acc]) => {
+  return [...mapa.entries()]
+    .filter(
+      ([, acc]) =>
+        acc.quantidade !== 0 ||
+        Math.abs(acc.receita) > 0.004 ||
+        Math.abs(acc.comissoes) > 0.004,
+    )
+    .map(([chave, acc]) => {
     const lucro = acc.receita - acc.custo - acc.embutidos - acc.comissoes;
 
     return {
@@ -129,7 +136,7 @@ export function calcularLucro(vendas: Venda[], categorias: Nomes, vendedores: No
   let receitaItens = 0;
 
   for (const venda of vendas) {
-    const fator = Number(venda.subtotal) > 0 ? Number(venda.total) / Number(venda.subtotal) : 1;
+    const fator = Number(venda.subtotal) !== 0 ? Number(venda.total) / Number(venda.subtotal) : 1;
     const dia = diaSaoPaulo(venda.created_at);
     const vendedorId = venda.seller_id ?? 'sem-vendedor';
     const nomeVendedor = vendedores[vendedorId] ?? (venda.seller_id ? 'Vendedor removido' : 'Sem vendedor');

@@ -424,6 +424,104 @@ export default function PaginaConfiguracoes() {
                     atualizarConfig("comercial", { exigirCliente: valor })
                   }
                 />
+
+                <Caixa
+                  rotulo="Gerentes podem configurar o desconto de funcionário"
+                  marcado={config.comercial.gerenteConfiguraDescontoFuncionario === true}
+                  aoAlterar={(valor) =>
+                    atualizarConfig("comercial", { gerenteConfiguraDescontoFuncionario: valor })
+                  }
+                />
+
+                <Caixa
+                  rotulo="Gerentes podem dar baixa de estoque como perda"
+                  marcado={config.comercial.gerentePodeBaixarPerdas !== false}
+                  aoAlterar={(valor) =>
+                    atualizarConfig("comercial", { gerentePodeBaixarPerdas: valor })
+                  }
+                />
+
+                <Caixa
+                  rotulo="Gerentes podem cancelar vendas (com a própria senha e motivo)"
+                  marcado={config.comercial.gerentePodeCancelarVenda !== false}
+                  aoAlterar={(valor) =>
+                    atualizarConfig("comercial", { gerentePodeCancelarVenda: valor })
+                  }
+                />
+
+                <Caixa
+                  rotulo="Funcionários podem cancelar vendas (com a própria senha e motivo)"
+                  marcado={config.comercial.funcionarioPodeCancelarVenda === true}
+                  aoAlterar={(valor) =>
+                    atualizarConfig("comercial", { funcionarioPodeCancelarVenda: valor })
+                  }
+                />
+
+                <Caixa
+                  rotulo="Gerentes podem autorizar uso interno / cortesia com a própria senha"
+                  marcado={config.comercial.gerenteAutorizaCortesia !== false}
+                  aoAlterar={(valor) =>
+                    atualizarConfig("comercial", { gerenteAutorizaCortesia: valor })
+                  }
+                />
+
+                <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-4">
+                  <p className="text-sm font-semibold text-amber-900">
+                    Desconto para funcionário
+                  </p>
+                  <p className="mt-1 text-xs text-amber-800">
+                    Limite máximo de desconto por papel. O PDV sempre exige a senha
+                    de um proprietário ou gerente para autorizar. Zero desativa a
+                    faixa.
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <Campo rotulo="Funcionário (%)">
+                      <CampoNumero
+                        valor={config.comercial.descontoFuncionario?.funcionario ?? 30}
+                        aoAlterar={(valor) =>
+                          atualizarConfig("comercial", {
+                            descontoFuncionario: {
+                              ...config.comercial.descontoFuncionario,
+                              funcionario: Math.min(100, valor),
+                            },
+                          })
+                        }
+                        maximo={100}
+                        className={classeInput}
+                      />
+                    </Campo>
+                    <Campo rotulo="Gerente (%)">
+                      <CampoNumero
+                        valor={config.comercial.descontoFuncionario?.gerente ?? 50}
+                        aoAlterar={(valor) =>
+                          atualizarConfig("comercial", {
+                            descontoFuncionario: {
+                              ...config.comercial.descontoFuncionario,
+                              gerente: Math.min(100, valor),
+                            },
+                          })
+                        }
+                        maximo={100}
+                        className={classeInput}
+                      />
+                    </Campo>
+                    <Campo rotulo="Proprietário (%)">
+                      <CampoNumero
+                        valor={config.comercial.descontoFuncionario?.owner ?? 100}
+                        aoAlterar={(valor) =>
+                          atualizarConfig("comercial", {
+                            descontoFuncionario: {
+                              ...config.comercial.descontoFuncionario,
+                              owner: Math.min(100, valor),
+                            },
+                          })
+                        }
+                        maximo={100}
+                        className={classeInput}
+                      />
+                    </Campo>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -925,7 +1023,7 @@ export default function PaginaConfiguracoes() {
                     ),
                   ],
                   ["Vendas (itens)", vendas.length],
-                  ["Cupons", cupons.length],
+                  ["Cupons", cupons.filter((cupom) => !cupom.cancelada).length],
                   ["Fornecedores", fornecedores.length],
                   ["Categorias", categorias.length],
                 ].map(([rotulo, valor]) => (

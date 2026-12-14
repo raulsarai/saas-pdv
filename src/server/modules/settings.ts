@@ -32,6 +32,18 @@ const comercialSchema = z.object({
   margemAtacado: percentual,
   estoqueBaixo: z.number().int().min(0).max(100_000),
   descontoMaximo: z.number().min(0).max(100),
+  descontoFuncionario: z
+    .object({
+      funcionario: z.number().min(0).max(100),
+      gerente: z.number().min(0).max(100),
+      owner: z.number().min(0).max(100),
+    })
+    .default({ funcionario: 30, gerente: 50, owner: 100 }),
+  gerenteAutorizaCortesia: z.boolean().default(true),
+  gerenteConfiguraDescontoFuncionario: z.boolean().default(false),
+  gerentePodeBaixarPerdas: z.boolean().default(true),
+  gerentePodeCancelarVenda: z.boolean().default(true),
+  funcionarioPodeCancelarVenda: z.boolean().default(false),
   metaMensal: z.number().min(0).max(1_000_000_000),
   vendaVarejo: z.boolean(),
   vendaAtacado: z.boolean(),
@@ -122,6 +134,11 @@ export async function getSettings(ctx: AuthContext) {
 }
 
 export async function saveSettings(ctx: AuthContext, input: SettingsInput) {
+  if (ctx.role === 'manager') {
+    await salvarFaixasDoGerente(ctx, input);
+    return;
+  }
+
   const config = await converterImagens(ctx, input.config, 'loja');
   const login = await converterImagens(ctx, input.login, 'login');
 
@@ -138,6 +155,30 @@ export async function saveSettings(ctx: AuthContext, input: SettingsInput) {
 
     console.error(
       JSON.stringify({ level: 'ERROR', requestId: ctx.requestId, where: 'saveSettings', message: error.message })
+    );
+    throw new ApiError(400, 'SETTINGS_SAVE_FAILED', error.message);
+  }
+}
+
+async function salvarFaixasDoGerente(ctx: AuthContext, input: SettingsInput) {
+  const faixas = (input.config.comercial as { descontoFuncionario?: unknown }).descontoFuncionario;
+
+  const { error } = await ctx.supabase.rpc('save_employee_discount_tiers', {
+    p_tenant_id: ctx.tenantId,
+    p_tiers: faixas,
+  });
+
+  if (error) {
+    if (error.message.includes('Permissão negada')) {
+      throw new ApiError(
+        403,
+        'FORBIDDEN',
+        'O proprietário não liberou a edição do desconto de funcionário para gerentes.',
+      );
+    }
+
+    console.error(
+      JSON.stringify({ level: 'ERROR', requestId: ctx.requestId, where: 'salvarFaixasDoGerente', message: error.message })
     );
     throw new ApiError(400, 'SETTINGS_SAVE_FAILED', error.message);
   }

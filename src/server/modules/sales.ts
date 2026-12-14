@@ -1,12 +1,27 @@
 import { z } from 'zod';
 import type { AuthContext } from '@/server/http/with-auth';
 import { ApiError } from '@/server/http/api-error';
+import {
+  existeFuncionario,
+  gerentePodeCortesia,
+  membrosDaEquipe,
+  verificarAdministrador,
+} from '@/server/modules/employee-discount';
 
 export const createSaleSchema = z.object({
   cashRegisterId: z.string().uuid().nullable().optional(),
   idempotencyKey: z.string().min(8).max(100),
   customerName: z.string().trim().max(120).nullable().optional(),
   discount: z.number().min(0).default(0),
+  employeeDiscount: z.number().min(0).default(0),
+  employeeDiscountPct: z.number().min(0).max(100).default(0),
+  employeeUserId: z.string().uuid().nullable().optional(),
+  employeeName: z.string().trim().max(160).nullable().optional(),
+  employeeRole: z.enum(['owner', 'manager', 'cashier']).nullable().optional(),
+  adminEmail: z.string().trim().email().nullable().optional(),
+  adminSenha: z.string().min(1).max(200).nullable().optional(),
+  courtesy: z.boolean().default(false),
+  courtesyReason: z.string().trim().max(300).nullable().optional(),
   items: z
     .array(
       z.object({
@@ -24,7 +39,7 @@ export const createSaleSchema = z.object({
     .array(
       z.object({
         method: z.string().min(2).max(40),
-        amount: z.number().positive(),
+        amount: z.number().nonnegative(),
       })
     )
     .min(1)
@@ -34,7 +49,7 @@ export const createSaleSchema = z.object({
 export type CreateSaleInput = z.infer<typeof createSaleSchema>;
 
 const SELECT_SALE =
-  'id, receipt_number, customer_name, subtotal, discount, total, created_at, sale_items(id, product_id, variant_id, product_name, sku, modality, quantity, unit_price, unit_cost, embedded_pct, line_total, attributes, variation_label, category_id, subcategory_id, supplier_id, line_no), sale_payments(method, amount)';
+  'id, receipt_number, customer_name, subtotal, discount, employee_discount, employee_discount_pct, employee_name, employee_role, is_courtesy, courtesy_reason, courtesy_authorized_email, total, created_at, status, canceled_at, canceled_by_email, canceled_by_role, cancel_reason, sale_items(id, product_id, variant_id, product_name, sku, modality, quantity, unit_price, unit_cost, embedded_pct, line_total, attributes, variation_label, category_id, subcategory_id, supplier_id, line_no), sale_payments(method, amount)';
 
 type SaleItemRow = {
   id: string;
@@ -62,8 +77,20 @@ type SaleRow = {
   customer_name: string | null;
   subtotal: number;
   discount: number;
+  employee_discount: number;
+  employee_discount_pct: number;
+  employee_name: string | null;
+  employee_role: string | null;
+  is_courtesy: boolean;
+  courtesy_reason: string | null;
+  courtesy_authorized_email: string | null;
   total: number;
   created_at: string;
+  status?: 'completed' | 'canceled';
+  canceled_at?: string | null;
+  canceled_by_email?: string | null;
+  canceled_by_role?: string | null;
+  cancel_reason?: string | null;
   sale_items: SaleItemRow[] | null;
   sale_payments: { method: string; amount: number }[] | null;
 };
@@ -74,7 +101,9 @@ function dataLocal(iso: string) {
 
 function mapSale(venda: SaleRow, ocultarCustos: boolean) {
   const itens = [...(venda.sale_items ?? [])].sort((a, b) => a.line_no - b.line_no);
-  const formaPagamento = venda.sale_payments?.[0]?.method ?? 'Dinheiro';
+  const formaPagamento = venda.is_courtesy
+    ? 'Cortesia'
+    : venda.sale_payments?.[0]?.method ?? 'Dinheiro';
   const subtotal = Number(venda.subtotal);
   const total = Number(venda.total);
   const fatorDesconto = subtotal > 0 ? total / subtotal : 1;
@@ -99,8 +128,29 @@ function mapSale(venda: SaleRow, ocultarCustos: boolean) {
     }),
     subtotal,
     desconto: Number(venda.discount),
+    descontoFuncionario: Number(venda.employee_discount ?? 0),
+    descontoFuncionarioPct: Number(venda.employee_discount_pct ?? 0),
+    funcionario: venda.employee_name ?? '',
+    funcionarioPapel: venda.employee_role ?? '',
+    cortesia: Boolean(venda.is_courtesy),
+    motivoCortesia: venda.courtesy_reason ?? '',
+    autorizadoPor: venda.courtesy_authorized_email ?? '',
     total,
   };
+
+  const cancelada = venda.status === 'canceled';
+
+  if (cancelada) {
+    Object.assign(cupom, {
+      cancelada: true,
+      cancelamento: {
+        motivo: venda.cancel_reason ?? '',
+        por: venda.canceled_by_email ?? '',
+        papel: venda.canceled_by_role ?? '',
+        em: venda.canceled_at ?? venda.created_at,
+      },
+    });
+  }
 
   const vendas = itens.map((item) => ({
     id: item.id,
@@ -131,7 +181,6 @@ export async function getSales(ctx: AuthContext) {
     .from('sales')
     .select(SELECT_SALE)
     .eq('tenant_id', ctx.tenantId)
-    .eq('status', 'completed')
     .order('created_at', { ascending: false })
     .limit(2000);
 
@@ -148,7 +197,24 @@ export async function getSales(ctx: AuthContext) {
 
   return {
     cupons: mapeadas.map((item) => item.cupom),
-    vendas: mapeadas.flatMap((item) => item.vendas),
+    vendas: mapeadas.flatMap((item) => {
+      const cupom = item.cupom as { cancelada?: boolean; cancelamento?: { em?: string } };
+
+      if (!cupom.cancelada) return item.vendas;
+
+      // estorno do cancelamento: sinal invertido, na data em que a venda foi cancelada
+      const dia = cupom.cancelamento?.em ? dataLocal(cupom.cancelamento.em) : null;
+
+      return [
+        ...item.vendas,
+        ...item.vendas.map((linha) => ({
+          ...linha,
+          id: `${linha.id}:cancelamento`,
+          quantidade: -linha.quantidade,
+          data: dia ?? linha.data,
+        })),
+      ];
+    }),
   };
 }
 
@@ -282,11 +348,40 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
     return acc + effectivePrice * item.quantity;
   }, 0);
 
+  if (input.employeeDiscount > 0) {
+    if (!input.employeeUserId || !input.employeeRole) {
+      throw new ApiError(422, 'EMPLOYEE_REQUIRED', 'Selecione o funcionário que recebe o desconto.');
+    }
+
+    if (!(await existeFuncionario(ctx))) {
+      throw new ApiError(422, 'NO_EMPLOYEES', 'Cadastre um funcionário para liberar este desconto.');
+    }
+  }
+
+  if (temPromocao && input.employeeDiscount > 0) {
+    throw new ApiError(
+      422,
+      'PROMO_EXCLUSIVE_EMPLOYEE',
+      'Desconto de funcionário não pode ser aplicado em venda com promoção.'
+    );
+  }
+
   if (temPromocao && input.discount > 0) {
     throw new ApiError(
       422,
       'PROMO_EXCLUSIVE_DISCOUNT',
       'Esta venda tem promoção. Desconto manual não pode ser aplicado junto.'
+    );
+  }
+
+  if (
+    input.employeeDiscount > 0 &&
+    input.payments.some((p) => p.method.toLowerCase() === 'cashback')
+  ) {
+    throw new ApiError(
+      422,
+      'EMPLOYEE_EXCLUSIVE_CASHBACK',
+      'Desconto de funcionário não pode ser usado com cashback.'
     );
   }
 
@@ -299,19 +394,70 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
   }
 
   const maxDiscount = subtotal * ((settings?.max_pdv_discount_pct ?? 100) / 100);
-  if (input.discount > maxDiscount + 0.01) {
+  if (!input.courtesy && input.discount > maxDiscount + 0.01) {
     throw new ApiError(422, 'DISCOUNT_LIMIT_EXCEEDED', 'Desconto acima do limite permitido.');
   }
 
-  const expectedTotal = Math.max(subtotal - input.discount, 0);
+  const totalDescontos = input.discount + input.employeeDiscount;
+  if (totalDescontos > subtotal + 0.01) {
+    throw new ApiError(422, 'DISCOUNT_LIMIT_EXCEEDED', 'Descontos acima do valor da venda.');
+  }
+
+  const expectedTotal = input.courtesy
+    ? 0
+    : Math.max(subtotal - totalDescontos, 0);
   const paymentsTotal = input.payments.reduce((acc, p) => acc + p.amount, 0);
 
-  if (Math.abs(paymentsTotal - expectedTotal) > 0.01) {
+  if (!input.courtesy && Math.abs(paymentsTotal - expectedTotal) > 0.01) {
     throw new ApiError(
       422,
       'PAYMENT_MISMATCH',
       `Soma dos pagamentos (${paymentsTotal.toFixed(2)}) difere do total (${expectedTotal.toFixed(2)}).`
     );
+  }
+
+  let autorizacao: { id: string; email: string } | null = null;
+
+  if (input.courtesy) {
+    if ((input.courtesyReason ?? '').trim().length < 3) {
+      throw new ApiError(422, 'REASON_REQUIRED', 'Descreva o motivo do uso interno.');
+    }
+
+    if (input.employeeDiscount > 0) {
+      throw new ApiError(
+        422,
+        'COURTESY_EXCLUSIVE_EMPLOYEE',
+        'Uso interno não pode ser combinado com desconto de funcionário.'
+      );
+    }
+
+    autorizacao = await verificarAdministrador(
+      ctx,
+      input.adminEmail ?? '',
+      input.adminSenha ?? '',
+    );
+  }
+
+  if (input.employeeDiscount > 0) {
+    autorizacao = await verificarAdministrador(
+      ctx,
+      input.adminEmail ?? '',
+      input.adminSenha ?? '',
+    );
+  }
+
+  if (input.courtesy && autorizacao) {
+    const autorizador = autorizacao;
+    const membros = await membrosDaEquipe(ctx);
+    const papel = membros.find((item) => item.user_id === autorizador.id)?.role;
+
+    if (papel === 'manager' && !(await gerentePodeCortesia(ctx))) {
+      throw new ApiError(
+        403,
+        'MANAGER_COURTESY_DISABLED',
+        'Somente o proprietário pode autorizar uso interno nesta loja.',
+      );
+    }
   }
 
   const { data: caixaAberto } = await ctx.supabase
@@ -329,6 +475,17 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
     p_discount: input.discount,
     p_items: itensFinalize,
     p_payments: input.payments,
+    p_employee_discount: input.employeeDiscount,
+    p_employee_discount_pct: input.employeeDiscountPct,
+    p_employee_user_id: input.employeeDiscount > 0 ? input.employeeUserId ?? null : null,
+    p_employee_name: input.employeeDiscount > 0 ? input.employeeName ?? null : null,
+    p_employee_role: input.employeeDiscount > 0 ? input.employeeRole ?? null : null,
+    p_authorized_by: input.courtesy ? null : autorizacao?.id ?? null,
+    p_authorized_email: input.courtesy ? null : autorizacao?.email ?? null,
+    p_courtesy: input.courtesy,
+    p_courtesy_reason: input.courtesyReason ?? null,
+    p_courtesy_authorized_by: input.courtesy ? autorizacao?.id ?? null : null,
+    p_courtesy_authorized_email: input.courtesy ? autorizacao?.email ?? null : null,
   });
 
   if (error) {
@@ -371,16 +528,34 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
   return getSaleById(ctx, saleId as string);
 }
 
-export async function cancelSale(ctx: AuthContext, saleId: string, reason: string) {
+export async function cancelSale(
+  ctx: AuthContext,
+  saleId: string,
+  reason: string,
+  password = '',
+) {
   const { error } = await ctx.supabase.rpc('cancel_sale', {
     p_tenant_id: ctx.tenantId,
     p_sale_id: saleId,
     p_reason: reason,
+    p_password: password || null,
   });
 
   if (error) {
+    if (error.message.includes('Senha incorreta')) {
+      throw new ApiError(403, 'WRONG_PASSWORD', 'Senha incorreta.');
+    }
+
     if (error.message.includes('Permissão negada')) {
-      throw new ApiError(403, 'FORBIDDEN', 'Sem permissão para cancelar vendas.');
+      throw new ApiError(
+        403,
+        'FORBIDDEN',
+        'Seu perfil não pode cancelar vendas. O proprietário controla essa permissão nas configurações.',
+      );
+    }
+
+    if (error.message.includes('Informe o motivo')) {
+      throw new ApiError(422, 'REASON_REQUIRED', 'Informe o motivo do cancelamento.');
     }
 
     if (error.message.includes('não encontrada')) {

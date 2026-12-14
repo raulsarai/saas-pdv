@@ -1,5 +1,9 @@
 "use client";
 
+import MotivoCancelamento from "../../components/MotivoCancelamento";
+import type { Cupom as CupomPdv } from "../../lib/dominio";
+import CancelarVenda from "../../components/CancelarVenda";
+import Cortesia from "../../components/Cortesia";
 import { useEffect, useRef, useState } from "react";
 import {
   brl,
@@ -15,8 +19,42 @@ import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
 import SelectBusca from "../../components/SelectBusca";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
+import NovoClienteRapido from "../../components/NovoClienteRapido";
+import DescontoFuncionario from "../../components/DescontoFuncionario";
+import type { MembroEquipe } from "../../components/DescontoFuncionario";
 
 export default function PaginaPdv() {
+  const [cancelando, setCancelando] = useState<{ id: string; numero: number; total: number } | null>(null);
+  const dadosCancelamento = useDados();
+
+  async function atualizarListasPdv() {
+    try {
+      const [respostaVendas, respostaProdutos] = await Promise.all([
+        fetch("/api/v1/sales", { cache: "no-store" }),
+        fetch("/api/v1/products", { cache: "no-store" }),
+      ]);
+      const vendasServidor = await respostaVendas.json().catch(() => null);
+      const produtosServidor = await respostaProdutos.json().catch(() => null);
+
+      if (respostaVendas.ok && Array.isArray(vendasServidor?.cupons)) {
+        dadosCancelamento.setCupons(vendasServidor.cupons);
+        dadosCancelamento.setVendas(vendasServidor.vendas ?? []);
+      }
+
+      if (respostaProdutos.ok && Array.isArray(produtosServidor?.produtos)) {
+        dadosCancelamento.setProdutos(produtosServidor.produtos);
+      }
+    } catch {
+      // a lista é corrigida no próximo carregamento
+    }
+  }
+  const [verMotivo, setVerMotivo] = useState<CupomPdv | null>(null);
+  const contextoVendas = useDados() as unknown as {
+    setCupons?: (fn: (atual: { id: string }[]) => { id: string }[]) => void;
+    setVendas?: (fn: (atual: { cupomId: string }[]) => { cupomId: string }[]) => void;
+    setProdutos?: (valor: unknown) => void;
+  };
+  const [cortesiaAberto, setCortesiaAberto] = useState(false);
   const {
     busca,
     setBusca,
@@ -42,6 +80,19 @@ export default function PaginaPdv() {
     setFormaPagamento,
     desconto,
     setDesconto,
+    descontoFuncionario,
+    setDescontoFuncionario,
+    descontoFuncionarioValor,
+    funcionarioDesconto,
+    setFuncionarioDesconto,
+    setAutorizacaoFuncionario,
+    autorizacaoFuncionario,
+    cortesia,
+    setCortesia,
+    motivoCortesia,
+    setMotivoCortesia,
+    autorizacaoCortesia,
+    setAutorizacaoCortesia,
     cashbackDisponivel,
     promocaoAtiva,
     economiaPromocao,
@@ -71,19 +122,64 @@ export default function PaginaPdv() {
   const [produtoVariacao, setProdutoVariacao] = useState<Produto | null>(null);
   const [codigo, setCodigo] = useState("");
   const campoCodigo = useRef<HTMLInputElement>(null);
+  const [novoClienteAberto, setNovoClienteAberto] = useState(false);
+  const [descontoAberto, setDescontoAberto] = useState(false);
+  const [membrosEquipe, setMembrosEquipe] = useState<MembroEquipe[]>([]);
+  const [clientesNovos, setClientesNovos] = useState<{ valor: string; rotulo: string }[]>([]);
 
   const modalidade = itemPdv.modalidade;
+
+  useEffect(() => {
+    if (carrinho.length === 0 && (cortesia || motivoCortesia)) {
+      setCortesia(false);
+      setMotivoCortesia("");
+      setAutorizacaoCortesia(null);
+    }
+  }, [carrinho.length, cortesia, motivoCortesia, setCortesia, setMotivoCortesia, setAutorizacaoCortesia]);
   const produtoModal = produtoVariacao;
   const totalUnidades = carrinho.reduce((soma, item) => soma + item.quantidade, 0);
-  const opcoesClientes: { valor: string; rotulo: string }[] = (
+  const opcoesClientesBase: { valor: string; rotulo: string }[] = (
     (clientes ?? []) as unknown as { nome?: string; telefone?: string }[]
   ).map((item) => ({
     valor: item.nome ?? "",
     rotulo: item.telefone ? (item.nome ?? "") + " · " + item.telefone : (item.nome ?? ""),
   }));
+  const opcoesClientes = [
+    ...opcoesClientesBase,
+    ...clientesNovos.filter(
+      (novo) => !opcoesClientesBase.some((base) => base.valor === novo.valor),
+    ),
+  ];
   const subcategoriasComProdutos = new Set(
     produtos.map((item) => item.subcategoriaId).filter(Boolean),
   );
+
+  useEffect(() => {
+    let cancelado = false;
+
+    fetch('/api/v1/team', { cache: 'no-store' })
+      .then(async (resposta) => {
+        const corpo = await resposta.json().catch(() => null);
+
+        if (!resposta.ok || cancelado) return;
+
+        setMembrosEquipe(
+          (corpo?.membros ?? []).map((item: { userId: string; email: string; role: 'owner' | 'manager' | 'cashier' }) => ({
+            membroId: item.userId,
+            nome: item.email.split('@')[0],
+            email: item.email,
+            papel: item.role,
+          })),
+        );
+      })
+      .catch(() => null);
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  const temFuncionarios = membrosEquipe.some((item) => item.papel !== 'owner');
 
   useEffect(() => {
     function aoTeclar(evento: KeyboardEvent) {
@@ -243,6 +339,42 @@ export default function PaginaPdv() {
 
   return (
     <>
+      {novoClienteAberto ? (
+        <NovoClienteRapido
+          nomesExistentes={opcoesClientes.map((item) => item.valor)}
+          aoFechar={() => setNovoClienteAberto(false)}
+          aoCriar={(novo) => {
+            setClientesNovos((atual) => [
+              ...atual,
+              {
+                valor: novo.nome,
+                rotulo: novo.telefone ? novo.nome + " · " + novo.telefone : novo.nome,
+              },
+            ]);
+            setCliente(novo.nome);
+            setNovoClienteAberto(false);
+          }}
+        />
+      ) : null}
+      {descontoAberto ? (
+        <DescontoFuncionario
+          faixas={
+            config.comercial.descontoFuncionario ?? {
+              funcionario: 30,
+              gerente: 50,
+              owner: 100,
+            }
+          }
+          membros={membrosEquipe}
+          aoFechar={() => setDescontoAberto(false)}
+          aoConfirmar={({ funcionario, percentual, adminEmail, adminSenha }) => {
+            setFuncionarioDesconto(funcionario);
+            setAutorizacaoFuncionario({ email: adminEmail, senha: adminSenha });
+            setDescontoFuncionario(percentual);
+            setDescontoAberto(false);
+          }}
+        />
+      ) : null}
       <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0 space-y-4">
           <div className="rounded-3xl bg-white p-5 shadow-sm">
@@ -606,6 +738,13 @@ export default function PaginaPdv() {
                   placeholder="Buscar cliente por nome"
                   limpavel
                 />
+                <button
+                  type="button"
+                  onClick={() => setNovoClienteAberto(true)}
+                  className="text-left text-xs font-semibold text-purple-700 hover:text-purple-800"
+                >
+                  + Cadastrar cliente
+                </button>
               </Campo>
 
               <Campo rotulo="Cashback">
@@ -663,7 +802,7 @@ export default function PaginaPdv() {
                   ))}
               </select>
             </Campo>
-            {promocaoAtiva ? (
+            {carrinho.length === 0 ? null : promocaoAtiva ? (
               <p className="rounded-xl bg-purple-50 px-4 py-2 text-sm text-purple-800">
                 Promoção aplicada. Desconto manual e cashback ficam indisponíveis nesta venda.
               </p>
@@ -692,6 +831,12 @@ export default function PaginaPdv() {
                 <span>Desconto</span>
                 <span>-{brl.format(descontoAplicado)}</span>
               </div>
+              {descontoFuncionarioValor > 0 ? (
+                <div className="mt-1 flex justify-between text-amber-700">
+                  <span>Desconto funcionário{funcionarioDesconto ? ` · ${funcionarioDesconto.nome}` : ""} ({descontoFuncionario}%)</span>
+                  <span>-{brl.format(descontoFuncionarioValor)}</span>
+                </div>
+              ) : null}
               {usarCashback && cashbackValor > 0 ? (
                 <div className="mt-1 flex justify-between text-purple-700">
                   <span>Cashback</span>
@@ -700,6 +845,43 @@ export default function PaginaPdv() {
                   </span>
                 </div>
               ) : null}
+              {carrinho.length > 0 && temFuncionarios ? (
+                descontoFuncionarioValor > 0 && funcionarioDesconto ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-amber-900">
+                        Desconto funcionário · {funcionarioDesconto.nome} ({descontoFuncionario}%)
+                      </p>
+                      <p className="truncate text-xs text-amber-800">
+                        {brl.format(descontoFuncionarioValor)}
+                        {autorizacaoFuncionario
+                          ? ` · autorizado por ${autorizacaoFuncionario.email}`
+                          : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDescontoFuncionario(0);
+                        setFuncionarioDesconto(null);
+                        setAutorizacaoFuncionario(null);
+                      }}
+                      className="rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-200"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDescontoAberto(true)}
+                    className="w-full rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+                  >
+                    + Desconto para funcionário
+                  </button>
+                )
+              ) : null}
+
               {promocaoAtiva && economiaPromocao > 0 ? (
                 <div className="mt-1 flex justify-between text-emerald-700">
                   <span>Economia em promoções</span>
@@ -712,7 +894,52 @@ export default function PaginaPdv() {
               </div>
             </div>
 
-            {erroPdv ? (
+            {carrinho.length === 0 ? null : cortesia ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-300 bg-sky-50 p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-sky-900">
+                      Uso interno · total zero
+                    </p>
+                    <p className="truncate text-xs text-sky-800">
+                      {motivoCortesia}
+                      {autorizacaoCortesia ? ` · autorizado por ${autorizacaoCortesia.email}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCortesia(false);
+                      setMotivoCortesia("");
+                      setAutorizacaoCortesia(null);
+                    }}
+                    className="rounded-lg bg-sky-100 px-3 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-200"
+                  >
+                    Remover
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCortesiaAberto(true)}
+                  className="w-full rounded-xl border border-dashed border-sky-300 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100"
+                >
+                  Uso interno / cortesia
+                </button>
+              )}
+
+              {cortesiaAberto ? (
+                <Cortesia
+                  aoFechar={() => setCortesiaAberto(false)}
+                  aoConfirmar={({ motivo, adminEmail, adminSenha }) => {
+                    setCortesia(true);
+                    setMotivoCortesia(motivo);
+                    setAutorizacaoCortesia({ email: adminEmail, senha: adminSenha });
+                    setCortesiaAberto(false);
+                  }}
+                />
+              ) : null}
+
+              {erroPdv ? (
               <p
                 role="alert"
                 className="rounded-xl bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700"
@@ -783,13 +1010,24 @@ export default function PaginaPdv() {
                         >
                           Ver cupom
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => excluirCupom(item.id)}
-                          className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200"
-                        >
-                          Excluir
-                        </button>
+                        {item.cancelada ? (
+                          <button
+                            type="button"
+                            onClick={() => setVerMotivo(item)}
+                            title="Ver motivo do cancelamento"
+                            className="rounded-lg bg-rose-600 px-3 py-1 text-xs font-bold text-white hover:bg-rose-700"
+                          >
+                            Cancelado · ver motivo
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setCancelando({ id: item.id, numero: item.numero, total: item.total })}
+                            className="rounded-lg bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-200"
+                          >
+                            Cancelar venda
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -876,6 +1114,26 @@ export default function PaginaPdv() {
             </div>
           </div>
         </div>
+      ) : null}
+      {cancelando ? (
+        <CancelarVenda
+          venda={cancelando}
+          aoFechar={() => setCancelando(null)}
+          aoConcluir={async () => {
+            await atualizarListasPdv();
+            setCancelando(null);
+          }}
+        />
+      ) : null}
+      {verMotivo ? (
+        <MotivoCancelamento
+          cupom={verMotivo}
+          aoFechar={() => setVerMotivo(null)}
+          aoReaberto={async () => {
+            await atualizarListasPdv();
+            setVerMotivo(null);
+          }}
+        />
       ) : null}
     </>
   );

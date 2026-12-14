@@ -8,7 +8,7 @@ export const GET = withAuth(['owner', 'manager', 'cashier'], async (_req, ctx) =
   return Response.json(dados, { headers: { 'Cache-Control': 'no-store' } });
 });
 
-export const PUT = withAuth(['owner'], async (req, ctx) => {
+export const PUT = withAuth(['owner', 'manager'], async (req, ctx) => {
   const body = await parseJsonBody(req);
   const parsed = settingsSchema.safeParse(body);
 

@@ -13,6 +13,7 @@ import { buscarCep } from "../../lib/cep";
 import { registrarConsentimento } from "../../lib/crm";
 import Aniversariantes from "../../components/Aniversariantes";
 import HistoricoCliente from "../../components/HistoricoCliente";
+import Paginacao from "../../components/Paginacao";
 
 type Cliente = {
   id: string;
@@ -60,6 +61,14 @@ export default function ClientesPage() {
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [avisoCep, setAvisoCep] = useState("");
   const cepPreenchido = useRef({ rua: "", bairro: "", cidade: "", uf: "" });
+  const TAM_PAGINA = 20;
+  const [pagina, setPagina] = useState(1);
+  const paginaSegura = Math.min(pagina, Math.max(1, Math.ceil(clientes.length / TAM_PAGINA)));
+  const clientesPagina = clientes.slice((paginaSegura - 1) * TAM_PAGINA, paginaSegura * TAM_PAGINA);
+
+  useEffect(() => {
+    setPagina(1);
+  }, [busca]);
 
   const carregar = useCallback(async (termo: string) => {
     const resposta = await fetch(
@@ -136,6 +145,20 @@ export default function ClientesPage() {
     evento.preventDefault();
 
     if (salvandoCliente) return;
+
+    const celular = form.telefone.replace(/\D/g, "");
+
+    if (!form.nome.trim()) {
+      setAviso("");
+      setErro("Informe o nome do cliente.");
+      return;
+    }
+
+    if (celular.length !== 11 || celular[2] !== "9") {
+      setAviso("");
+      setErro("Informe um celular válido com DDD, por exemplo (11) 99999-9999.");
+      return;
+    }
 
     setErro("");
     setAviso("");
@@ -240,7 +263,7 @@ export default function ClientesPage() {
 
         <form onSubmit={salvar} className="mt-5 grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Nome">
+            <Campo rotulo="Nome *">
               <input
                 required
                 value={form.nome}
@@ -260,8 +283,10 @@ export default function ClientesPage() {
                 className={classeInput + " w-full"}
               />
             </Campo>
-            <Campo rotulo="Telefone / WhatsApp">
+            <Campo rotulo="Celular / WhatsApp *">
               <input
+                required
+                maxLength={15}
                 inputMode="tel"
                 value={form.telefone}
                 onChange={(evento) =>
@@ -437,7 +462,7 @@ export default function ClientesPage() {
           </p>
         ) : (
           <div className="mt-4 divide-y divide-slate-100">
-            {clientes.map((cliente) => (
+            {clientesPagina.map((cliente) => (
               <div
                 key={cliente.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -483,6 +508,13 @@ export default function ClientesPage() {
             ))}
           </div>
         )}
+
+        <Paginacao
+          pagina={paginaSegura}
+          total={clientes.length}
+          porPagina={TAM_PAGINA}
+          aoMudar={setPagina}
+        />
       </div>
       {historico ? (
         <HistoricoCliente cliente={historico} aoFechar={() => setHistorico(null)} />

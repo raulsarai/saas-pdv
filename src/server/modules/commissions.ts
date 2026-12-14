@@ -145,7 +145,7 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
       .gte('created_at', `${de}T00:00:00-03:00`)
       .lte('created_at', `${ate}T23:59:59.999-03:00`)
       .order('created_at', { ascending: false })
-      .limit(1000),
+      .limit(1001),
     ctx.supabase
       .from('commission_payouts')
       .select('id, seller_id, professional_id, professional_name, until_date, total, paid_at')
@@ -187,7 +187,9 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
     }
   }
 
-  const lancamentos = ((linhas.data ?? []) as unknown as LinhaRow[]).map((linha) => {
+  const linhasBrutas = (linhas.data ?? []) as unknown as LinhaRow[];
+  const lancamentosLimitados = linhasBrutas.length > 1000;
+  const lancamentos = linhasBrutas.slice(0, 1000).map((linha) => {
     const venda = primeiro(linha.sales);
     const item = primeiro(linha.sale_items);
     const tipoBeneficiario: 'seller' | 'professional' = linha.professional_id ? 'professional' : 'seller';
@@ -267,6 +269,7 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
     })),
     resumo,
     lancamentos,
+    lancamentosLimitados,
     pagamentos: ((pagamentos.data ?? []) as PagamentoRow[]).map((pagamento) => ({
       id: pagamento.id,
       vendedorId: pagamento.seller_id,

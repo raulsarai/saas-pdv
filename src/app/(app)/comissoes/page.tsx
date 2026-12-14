@@ -61,6 +61,7 @@ type Dados = {
   vendedores: { userId: string; email: string }[];
   resumo: ResumoItem[];
   lancamentos: Lancamento[];
+  lancamentosLimitados?: boolean;
   pagamentos: {
     id: string;
     vendedorId: string | null;
@@ -270,10 +271,9 @@ export default function PaginaComissoes() {
 
   function montarExportacao(): DadosExportacao {
     const periodoTexto = `${de.split("-").reverse().join("/")} a ${ate.split("-").reverse().join("/")}`;
-    const totalBase = lancamentosFiltrados.reduce((soma, item) => soma + item.base, 0);
-    const totalComissao = lancamentosFiltrados
-      .filter((item) => item.status !== "canceled")
-      .reduce((soma, item) => soma + item.valor, 0);
+    const ativos = lancamentosFiltrados.filter((item) => item.status !== "canceled");
+    const totalBase = ativos.reduce((soma, item) => soma + item.base, 0);
+    const totalComissao = ativos.reduce((soma, item) => soma + item.valor, 0);
 
     const colunas = admin
       ? [
@@ -341,6 +341,9 @@ export default function PaginaComissoes() {
       resumo: [
         { rotulo: "Lançamentos", valor: String(lancamentosFiltrados.length) },
         { rotulo: "Total de comissões", valor: brl.format(totalComissao) },
+        ...(dados?.lancamentosLimitados
+          ? [{ rotulo: "Aviso", valor: "Extrato limitado aos 1.000 lançamentos mais recentes. Reduza o período para ver tudo." }]
+          : []),
       ],
       colunas,
       linhas,
@@ -468,6 +471,12 @@ export default function PaginaComissoes() {
             </div>
           </div>
         </div>
+
+        {dados?.lancamentosLimitados ? (
+          <p className="mt-4 rounded-xl bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+            Exibindo e exportando apenas os 1.000 lançamentos mais recentes do período. Diminua o intervalo de datas para obter o extrato completo.
+          </p>
+        ) : null}
 
         {lancamentosFiltrados.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">Nenhum lançamento no período.</p>

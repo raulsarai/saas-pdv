@@ -46,13 +46,34 @@ export default function PedidosCatalogoPdv() {
   const linkProfundoFeito = useRef(false);
 
   useEffect(() => {
+    let guardado: Ativo | null = null;
+
     try {
       const salvo = sessionStorage.getItem(CHAVE);
 
-      if (salvo) setAtivo(JSON.parse(salvo) as Ativo);
+      guardado = salvo ? (JSON.parse(salvo) as Ativo) : null;
     } catch {
-      // sem pedido ativo
+      guardado = null;
     }
+
+    if (!guardado) return;
+
+    const alvo = guardado;
+
+    // O pedido guardado só vale se ainda existir nesta loja e estiver em aberto.
+    fetch(`/api/v1/catalogo/pedidos/${alvo.id}`, { cache: "no-store" })
+      .then(async (resposta) => {
+        const corpo = await resposta.json().catch(() => null);
+        const status = corpo?.pedido?.status;
+
+        if (!resposta.ok || !status || status === "billed" || status === "canceled") {
+          sessionStorage.removeItem(CHAVE);
+          return;
+        }
+
+        setAtivo(alvo);
+      })
+      .catch(() => null);
   }, []);
 
   async function atualizar() {

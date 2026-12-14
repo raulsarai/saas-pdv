@@ -15,7 +15,21 @@ import { createClient } from "../(app)/lib/supabase/client";
 import type { Sessao, TemaLogin } from "../lib/autenticacao";
 import { carregarConfigLogin, linkContato } from "../lib/configLogin";
 import { buscarMarcaPublica, carregarMarcaCache } from "../lib/marcaPublica";
+import { storageKeys } from "../lib/dominio";
 import type { ConfigLogin } from "../lib/configLogin";
+
+// Os dados do PDV ficam em cache no navegador. Ao entrar com outra conta, o cache da conta anterior precisa sumir.
+function limparCacheLocal() {
+  try {
+    Object.values(storageKeys as Record<string, unknown>).forEach((chave) => {
+      if (typeof chave === "string") localStorage.removeItem(chave);
+    });
+    localStorage.removeItem("beleza-login-v1");
+    sessionStorage.removeItem("pedido-catalogo-ativo");
+  } catch {
+    // armazenamento indisponível
+  }
+}
 
 function estiloDoTema(tema: TemaLogin) {
   const estilo: Record<string, string> = {};
@@ -167,6 +181,7 @@ export function TelaLogin({
     setCarregando(false);
 
     if (resultado.ok) {
+      limparCacheLocal();
       salvarSessao(resultado.sessao, manterConectado);
       aoEntrar?.(resultado.sessao);
       return;
@@ -739,6 +754,7 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
 
   async function sair() {
     await encerrarSessao();
+    limparCacheLocal();
     setTema(carregarTemaLogin());
     setLogin(carregarConfigLogin());
     setSessao(null);
@@ -756,9 +772,9 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
       <TelaLogin
         tema={tema}
         login={login}
-        aoEntrar={(nova) => {
-          setSessao(nova);
-          setEstado("autenticado");
+        aoEntrar={() => {
+          // recarrega para que nenhum dado da conta anterior continue na memória
+          window.location.reload();
         }}
       />
     );

@@ -1,23 +1,38 @@
-# Reposição v2
+# WhatsApp: lembretes, lista de espera e inativos
 
 ## Aplicar
 
-unzip -o ~/Downloads/reposicao-v2.zip -d .
+unzip -o ~/Downloads/whatsapp.zip -d .
 npx supabase db push
 python3 aplicar.py
+npm run build
 
-O script:
-1. adiciona o item Reposição no menu (grupo Cadastros);
-2. insere o componente EstoqueMinimo no dashboard, acima das promoções.
+## Variáveis
 
-## O que mudou
+Reutiliza CRON_SECRET, já criada na integração do Google.
 
-- purchase_suggestions agora ignora vendas com status canceled ou canceled_at preenchido.
-- Novo bloco Estoque minimo no dashboard, usando o mínimo por variação.
-- Link direto para /reposicao.
+## Evolution API
 
-## Observação
+1. Tenha a Evolution rodando e uma instância conectada por QR Code.
+2. Copie a URL base, o nome da instância e a API key global.
+3. Preencha em Configurações > WhatsApp.
+4. Ative a integração.
 
-O bloco antigo "Estoque baixo", baseado no limite global, continua na tela.
-Ele será removido quando o DadosProvider passar a calcular por min_stock,
-o que exige refatorar um arquivo de 87 KB.
+## Cron
+
+A cada 5 minutos:
+
+GET https://SEU-DOMINIO/api/cron/whatsapp
+Header: x-cron-secret: $CRON_SECRET
+
+## O que roda
+
+- Lembrete: agendamentos confirmados entre 20 e 28 horas à frente entram na fila.
+- Lista de espera: cancelamento nas últimas 2 horas gera convite ao primeiro da fila.
+- Inativos: tela /clientes/inativos lista por 30, 60 ou 90 dias e permite enfileirar mensagem.
+
+## Limitações
+
+- A Evolution é não oficial: risco de bloqueio do número.
+- Não há processamento de resposta (SIM) para converter a vaga em agendamento.
+- O limite diário é gravado, mas o cron desta versão ainda não o aplica.

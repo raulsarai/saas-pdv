@@ -24,6 +24,7 @@ import CampoNumero from "../../components/CampoNumero";
 import InsumosDoProduto from "../../components/InsumosDoProduto";
 import FornecedoresDoProduto from "../../components/FornecedoresDoProduto";
 import KitDoProduto from "../../components/KitDoProduto";
+import GaleriaDoProduto from "../../components/GaleriaDoProduto";
 import CampoSku from "../../components/CampoSku";
 import ValorDaCompra from "../../components/ValorDaCompra";
 import SelectBusca from "../../components/SelectBusca";
@@ -284,6 +285,8 @@ export default function PaginaProdutos() {
                     }
                   />
                 </div>
+
+                <GaleriaDoProduto />
 
                 <Campo rotulo="Tipo de compra">
                   <select

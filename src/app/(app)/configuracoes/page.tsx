@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   FormaPagamento,
   Venda,
@@ -59,6 +61,14 @@ export default function PaginaConfiguracoes() {
 
   return (
       <section className="space-y-6">
+        <Link
+          href="/configuracoes/catalogo"
+          className="flex items-center justify-between rounded-2xl border border-purple-200 bg-purple-50 px-4 py-3 text-sm font-semibold text-purple-800 transition hover:bg-purple-100"
+        >
+          <span>Catálogo online: personalize a vitrine pública dos produtos</span>
+          <span>Abrir →</span>
+        </Link>
+
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-slate-200">
           <div className="flex flex-wrap gap-x-6">
             {(

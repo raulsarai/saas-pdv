@@ -38,6 +38,7 @@ const produtoSchema = z.object({
   id: z.string().uuid(),
   nome: z.string().trim().min(1, 'Informe o nome do produto.').max(160),
   imagem: z.string().max(3_000_000).default(''),
+  galeria: z.array(z.string().max(3_000_000)).max(7).default([]),
   categoriaId: idOpcional,
   subcategoriaId: idOpcional,
   fornecedorId: idOpcional,
@@ -192,6 +193,7 @@ type ProductRow = {
   id: string;
   name: string;
   image_url: string | null;
+  gallery: string[] | null;
   category_id: string | null;
   subcategory_id: string | null;
   supplier_id: string | null;
@@ -220,7 +222,7 @@ export async function getProducts(ctx: AuthContext) {
   const { data, error } = await ctx.supabase
     .from('products')
     .select(
-      'id, name, image_url, category_id, subcategory_id, supplier_id, purchase_type, enabled_fields, purchase_total, freight_total, packaging_total, card_fee_pct, sales_tax_pct, fixed_cost_pct, retail_margin_pct, wholesale_margin_pct, retail_price, wholesale_price, created_at, product_variants(id, sku, attributes, stock_quantity, purchased_quantity, unit_cost, sort_order), product_suppliers(supplier_id, is_primary, supplier_sku, last_cost, lead_time_days, active, sort_order), supplies_cost, product_materials(material_id, quantity, sort_order), is_kit, product_kit_items(component_variant_id, quantity, sort_order)'
+      'id, name, image_url, gallery, category_id, subcategory_id, supplier_id, purchase_type, enabled_fields, purchase_total, freight_total, packaging_total, card_fee_pct, sales_tax_pct, fixed_cost_pct, retail_margin_pct, wholesale_margin_pct, retail_price, wholesale_price, created_at, product_variants(id, sku, attributes, stock_quantity, purchased_quantity, unit_cost, sort_order), product_suppliers(supplier_id, is_primary, supplier_sku, last_cost, lead_time_days, active, sort_order), supplies_cost, product_materials(material_id, quantity, sort_order), is_kit, product_kit_items(component_variant_id, quantity, sort_order)'
     )
     .eq('tenant_id', ctx.tenantId)
     .order('sort_order', { ascending: true })
@@ -271,6 +273,7 @@ export async function getProducts(ctx: AuthContext) {
     id: item.id,
     nome: item.name,
     imagem: item.image_url ?? '',
+    galeria: Array.isArray(item.gallery) ? item.gallery.filter((url) => typeof url === 'string' && url !== '') : [],
     categoriaId: item.category_id ?? '',
     subcategoriaId: item.subcategory_id ?? '',
     fornecedorId: item.supplier_id ?? '',
@@ -389,5 +392,22 @@ export async function saveProducts(ctx: AuthContext, input: ProductsInput) {
       JSON.stringify({ level: 'ERROR', requestId: ctx.requestId, where: 'saveProducts', message: error.message })
     );
     throw new ApiError(400, 'PRODUCTS_SAVE_FAILED', error.message);
+  }
+
+  const galerias = produtos.map((produto) => ({
+    id: produto.id,
+    gallery: (produto.galeria ?? []).filter((url) => typeof url === 'string' && url !== ''),
+  }));
+
+  const { error: erroGaleria } = await ctx.supabase.rpc('set_product_galleries', {
+    p_tenant_id: ctx.tenantId,
+    p_items: galerias,
+  });
+
+  if (erroGaleria) {
+    console.error(
+      JSON.stringify({ level: 'ERROR', requestId: ctx.requestId, where: 'saveProducts.gallery', message: erroGaleria.message })
+    );
+    throw new ApiError(400, 'PRODUCTS_GALLERY_FAILED', 'Os produtos foram salvos, mas não foi possível salvar as imagens extras.');
   }
 }

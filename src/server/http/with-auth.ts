@@ -81,7 +81,7 @@ export function withAuth<TParams = Record<string, string>>(
 
       let restrictedProfessionalId: string | null = null;
 
-      if (role === 'cashier') {
+      if (role !== 'owner' && role !== 'manager') {
         const { data: prof } = await supabase
           .from('professionals')
           .select('id')

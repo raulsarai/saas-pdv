@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, cache } from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import CatalogoPublico from '../../components/publico/CatalogoPublico';
@@ -9,13 +9,13 @@ export const instant = false;
 type Parametros = { params: Promise<{ slug: string }> };
 type Props = Parametros & { searchParams: Promise<{ produto?: string }> };
 
-async function buscar(slug: string) {
+const buscar = cache(async (slug: string) => {
   return dadosCatalogoPublico(slug).catch((erro) => {
     console.error('catalogo-publico:', erro);
 
     return null;
   });
-}
+});
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;

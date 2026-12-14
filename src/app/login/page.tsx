@@ -1,22 +1,8 @@
-"use client";
+import RedirecionarLogin from "./RedirecionarLogin";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+// O formulário é desenhado pelo GuardaLogin (layout raiz); esta página só redireciona quem já está logado.
+export const instant = false;
 
 export default function PaginaLogin() {
-  const router = useRouter();
-
-  useEffect(() => {
-    const pedido = new URLSearchParams(window.location.search).get("next") ?? "";
-    const seguro =
-      pedido.startsWith("/") &&
-      !pedido.startsWith("//") &&
-      !pedido.startsWith("/login")
-        ? pedido
-        : "/dashboard";
-
-    router.replace(seguro);
-  }, [router]);
-
-  return null;
+  return <RedirecionarLogin />;
 }

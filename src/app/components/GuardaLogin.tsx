@@ -15,10 +15,40 @@ import { createClient } from "../(app)/lib/supabase/client";
 import type { Sessao, TemaLogin } from "../lib/autenticacao";
 import { carregarConfigLogin, linkContato } from "../lib/configLogin";
 import { buscarMarcaPublica, carregarMarcaCache } from "../lib/marcaPublica";
-import { storageKeys } from "../lib/dominio";
+import { mesclarConfiguracoes, storageKeys } from "../lib/dominio";
 import type { ConfigLogin } from "../lib/configLogin";
 
 // Os dados do PDV ficam em cache no navegador. Ao entrar com outra conta, o cache da conta anterior precisa sumir.
+// Grava no cache local as configurações da loja logada antes de o sistema abrir.
+// Sem isso, o PDV mostraria por 1 ou 2 segundos os textos e as cores padrão.
+async function preaquecerConfig(nomeDaLoja?: string) {
+  try {
+    const resposta = await fetch("/api/v1/settings", { cache: "no-store" });
+
+    if (!resposta.ok) return;
+
+    const dados = (await resposta.json()) as {
+      vazio: boolean;
+      config: Record<string, unknown>;
+      login: Record<string, unknown>;
+    };
+
+    const config = dados.vazio
+      ? mesclarConfiguracoes((nomeDaLoja ? { empresa: { nome: nomeDaLoja } } : {}) as never)
+      : mesclarConfiguracoes(dados.config as never);
+
+    localStorage.setItem(storageKeys.config, JSON.stringify(config));
+
+    if (!dados.vazio) localStorage.setItem("beleza-login-v1", JSON.stringify(dados.login));
+  } catch {
+    // sem as configurações prévias, o sistema carrega normalmente
+  }
+}
+
+function limparCookieLoja() {
+  document.cookie = "active_tenant_id=; Max-Age=0; Path=/; SameSite=Lax";
+}
+
 function limparCacheLocal() {
   try {
     Object.values(storageKeys as Record<string, unknown>).forEach((chave) => {
@@ -80,11 +110,13 @@ export function TelaLogin({
   tema,
   login,
   previa = false,
+  slugLoja,
   aoEntrar,
 }: {
   tema: TemaLogin;
   login: ConfigLogin;
   previa?: boolean;
+  slugLoja?: string;
   aoEntrar?: (sessao: Sessao) => void;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
@@ -164,6 +196,7 @@ export function TelaLogin({
     }
 
     setCarregando(true);
+    limparCookieLoja();
 
     const resultado = await autenticar(
       email,
@@ -179,6 +212,29 @@ export function TelaLogin({
     }
 
     setCarregando(false);
+
+    if (resultado.ok && slugLoja) {
+      const selecao = await fetch("/api/v1/auth/select-tenant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: slugLoja }),
+      });
+
+      if (!selecao.ok) {
+        const corpo = await selecao.json().catch(() => null);
+
+        await encerrarSessao();
+        setErro(corpo?.message ?? "Este usuário não tem acesso a esta loja.");
+        setSenha("");
+        return;
+      }
+
+      try {
+        localStorage.setItem("ultima-loja-login", slugLoja);
+      } catch {
+        // o atalho de volta ao login da loja é opcional
+      }
+    }
 
     if (resultado.ok) {
       limparCacheLocal();
@@ -693,14 +749,18 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
   const [tema, setTema] = useState<TemaLogin | null>(null);
   const [login, setLogin] = useState<ConfigLogin | null>(null);
   const caminhoAtual = usePathname();
-  const rotaPublica = ["/recuperar-senha", "/redefinir-senha"].includes(
-    caminhoAtual,
-  );
+  const rotaPublica =
+    ["/recuperar-senha", "/redefinir-senha"].includes(caminhoAtual) ||
+    ["/catalogo", "/agendar", "/agendamento"].some(
+      (base) => caminhoAtual === base || caminhoAtual.startsWith(`${base}/`),
+    );
   const roteadorLogin = useRouter();
+  const slugLoja = caminhoAtual.match(/^\/([a-z0-9-]+)\/login$/)?.[1];
+  const [lojaInvalida, setLojaInvalida] = useState(false);
 
   useEffect(() => {
     if (estado !== "login") return;
-    if (caminhoAtual === "/login" || rotaPublica) return;
+    if (caminhoAtual === "/login" || rotaPublica || slugLoja) return;
 
     const destino =
       caminhoAtual === "/"
@@ -708,22 +768,38 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
         : "/login?next=" + encodeURIComponent(caminhoAtual);
 
     roteadorLogin.replace(destino);
-  }, [estado, caminhoAtual, rotaPublica, roteadorLogin]);
+  }, [estado, caminhoAtual, rotaPublica, roteadorLogin, slugLoja]);
 
   useEffect(() => {
     let ativo = true;
 
-    const marcaEmCache = carregarMarcaCache();
-    setTema(marcaEmCache?.tema ?? carregarTemaLogin());
-    setLogin(marcaEmCache?.login ?? carregarConfigLogin());
+    const marcaEmCache = slugLoja ? null : carregarMarcaCache();
+    if (!slugLoja) {
+      setTema(marcaEmCache?.tema ?? carregarTemaLogin());
+      setLogin(marcaEmCache?.login ?? carregarConfigLogin());
+    }
 
-    buscarMarcaPublica().then((marca) => {
-      if (!ativo || !marca) return;
+    buscarMarcaPublica(slugLoja).then((marca) => {
+      if (!ativo) return;
+
+      if (!marca) {
+        if (slugLoja) setLojaInvalida(true);
+        return;
+      }
+
       setTema(marca.tema);
       setLogin(marca.login);
     });
 
-    carregarSessaoAsync().then((atual) => {
+    carregarSessaoAsync().then(async (atual) => {
+      if (atual) {
+        try {
+          if (!localStorage.getItem(storageKeys.config)) await preaquecerConfig(atual.lojaNome);
+        } catch {
+          // segue sem o cache
+        }
+      }
+
       if (!ativo) return;
       setSessao(atual);
       setEstado(atual ? "autenticado" : "login");
@@ -755,6 +831,19 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
   async function sair() {
     await encerrarSessao();
     limparCacheLocal();
+    limparCookieLoja();
+
+    try {
+      const ultima = localStorage.getItem("ultima-loja-login");
+
+      if (ultima) {
+        setEstado("carregando");
+        window.location.assign(`/${ultima}/login`);
+        return;
+      }
+    } catch {
+      // volta para o login padrão
+    }
     setTema(carregarTemaLogin());
     setLogin(carregarConfigLogin());
     setSessao(null);
@@ -763,8 +852,24 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
 
   if (rotaPublica) return <>{children}</>;
 
+  if (slugLoja && lojaInvalida) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-6 text-center text-slate-600">
+        Loja não encontrada. Confira o endereço de acesso.
+      </div>
+    );
+  }
+
   if (estado === "carregando" || !tema || !login) {
     return <div className="min-h-screen bg-slate-100" />;
+  }
+
+  if (estado === "login" && slugLoja && lojaInvalida) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-6 text-center text-slate-600">
+        Loja não encontrada. Confira o endereço de acesso.
+      </div>
+    );
   }
 
   if (estado === "login") {
@@ -772,8 +877,10 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
       <TelaLogin
         tema={tema}
         login={login}
-        aoEntrar={() => {
-          // recarrega para que nenhum dado da conta anterior continue na memória
+        slugLoja={slugLoja}
+        aoEntrar={async (nova) => {
+          // deixa as configurações da loja prontas e recarrega, sem mostrar o tema padrão
+          await preaquecerConfig(nova.lojaNome);
           window.location.reload();
         }}
       />

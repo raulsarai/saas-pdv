@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { Suspense } from "react";
 import GuardaLogin from "./components/GuardaLogin";
 import BarraSalvar from "./components/BarraSalvar";
 import ModalConfirmacao from "./components/ModalConfirmacao";
@@ -27,8 +28,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pt-BR"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col"><GuardaLogin>{children}</GuardaLogin><BarraSalvar />
-        <ModalConfirmacao /></body>
+      <body className="min-h-full flex flex-col"><Suspense fallback={<div className="min-h-screen bg-slate-100" />}><GuardaLogin>{children}</GuardaLogin><BarraSalvar />
+        <ModalConfirmacao /></Suspense></body>
     </html>
   );
 }

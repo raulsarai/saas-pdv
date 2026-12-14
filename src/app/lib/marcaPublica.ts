@@ -64,11 +64,17 @@ function salvarMarcaCache(marca: MarcaPublica) {
   }
 }
 
-export async function buscarMarcaPublica(): Promise<MarcaPublica | null> {
-  try {
-    const resposta = await fetch("/api/marca", { cache: "no-store" });
+// Com "loja", busca a marca daquela loja (sem usar o cache geral). Loja inexistente devolve null.
+export async function buscarMarcaPublica(loja?: string): Promise<MarcaPublica | null> {
+  const padrao: MarcaPublica = { tema: temaDeConfig(null), login: { ...configLoginPadrao } };
 
-    if (!resposta.ok) return carregarMarcaCache();
+  try {
+    const url = loja ? `/api/marca?loja=${encodeURIComponent(loja)}` : "/api/marca";
+    const resposta = await fetch(url, { cache: "no-store" });
+
+    if (loja && resposta.status === 404) return null;
+
+    if (!resposta.ok) return loja ? padrao : carregarMarcaCache();
 
     const dados = (await resposta.json()) as {
       empresa?: Record<string, unknown>;
@@ -83,10 +89,10 @@ export async function buscarMarcaPublica(): Promise<MarcaPublica | null> {
     const login = { ...configLoginPadrao, ...(dados.login ?? {}) };
     const marca = { tema, login };
 
-    salvarMarcaCache(marca);
+    if (!loja) salvarMarcaCache(marca);
 
     return marca;
   } catch {
-    return carregarMarcaCache();
+    return loja ? padrao : carregarMarcaCache();
   }
 }

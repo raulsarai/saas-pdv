@@ -458,6 +458,14 @@ export default function PaginaConfiguracoes() {
                 />
 
                 <Caixa
+                  rotulo="Funcionários podem fechar o caixa (conferindo o valor contado de cada forma de pagamento)"
+                  marcado={config.comercial.funcionarioPodeFecharCaixa !== false}
+                  aoAlterar={(valor) =>
+                    atualizarConfig("comercial", { funcionarioPodeFecharCaixa: valor })
+                  }
+                />
+
+                <Caixa
                   rotulo="Gerentes podem autorizar uso interno / cortesia com a própria senha"
                   marcado={config.comercial.gerenteAutorizaCortesia !== false}
                   aoAlterar={(valor) =>

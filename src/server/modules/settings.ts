@@ -44,6 +44,7 @@ const comercialSchema = z.object({
   gerentePodeBaixarPerdas: z.boolean().default(true),
   gerentePodeCancelarVenda: z.boolean().default(true),
   funcionarioPodeCancelarVenda: z.boolean().default(false),
+  funcionarioPodeFecharCaixa: z.boolean().default(true),
   metaMensal: z.number().min(0).max(1_000_000_000),
   vendaVarejo: z.boolean(),
   vendaAtacado: z.boolean(),

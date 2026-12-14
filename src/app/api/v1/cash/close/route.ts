@@ -2,7 +2,8 @@ import { withAuth } from '@/server/http/with-auth';
 import { ApiError, parseJsonBody } from '@/server/http/api-error';
 import { closeCash, closeSchema } from '@/server/modules/cash';
 
-export const POST = withAuth(['owner', 'manager'], async (req, ctx) => {
+// A permissão do operador é conferida no banco (configuração "Funcionários podem fechar o caixa")
+export const POST = withAuth(['owner', 'manager', 'cashier'], async (req, ctx) => {
   const body = await parseJsonBody(req);
   const parsed = closeSchema.safeParse(body);
 

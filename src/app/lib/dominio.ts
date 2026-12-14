@@ -470,6 +470,7 @@ export type Configuracoes = {
     gerentePodeBaixarPerdas: boolean;
     gerentePodeCancelarVenda: boolean;
     funcionarioPodeCancelarVenda: boolean;
+    funcionarioPodeFecharCaixa: boolean;
     metaMensal: number;
     vendaVarejo: boolean;
     vendaAtacado: boolean;
@@ -525,6 +526,7 @@ export const configuracoesPadrao: Configuracoes = {
     gerentePodeBaixarPerdas: true,
     gerentePodeCancelarVenda: true,
     funcionarioPodeCancelarVenda: false,
+    funcionarioPodeFecharCaixa: true,
     metaMensal: 0,
     vendaVarejo: true,
     vendaAtacado: true,

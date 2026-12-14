@@ -21,6 +21,14 @@ const grupos = [
     ],
   },
   {
+    nome: "Agenda",
+    itens: [
+      { href: "/agenda/servicos", label: "Serviços" },
+      { href: "/agenda/profissionais", label: "Profissionais" },
+      { href: "/agenda/configuracoes", label: "Configurações da agenda" },
+    ],
+  },
+  {
     nome: "Cadastros",
     itens: [
       { href: "/produtos", label: "Produtos" },

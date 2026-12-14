@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Campo, Card } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
 import { useDados } from "../../dados/DadosProvider";
@@ -8,6 +8,7 @@ import { brl, classeInput, gerarId, hojeLocal } from "../../lib/dominio";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
 
 type Escopo = "default" | "seller" | "category" | "product";
+type BeneficiarioTipo = "seller" | "professional";
 
 type Regra = {
   id: string;
@@ -22,6 +23,10 @@ type Config = { enabled: boolean; base: "net_sale" | "profit"; excluirDono: bool
 type Lancamento = {
   id: string;
   vendedorId: string;
+  beneficiarioId: string;
+  beneficiarioTipo: BeneficiarioTipo;
+  beneficiarioNome: string | null;
+  origem: "service" | "product";
   tipo: "sale" | "reversal";
   vendaNumero: number;
   produto: string;
@@ -34,15 +39,35 @@ type Lancamento = {
   data: string;
 };
 
+type ResumoItem = {
+  chave: string;
+  vendedorId: string;
+  beneficiarioId: string;
+  beneficiarioTipo: BeneficiarioTipo;
+  beneficiarioNome: string | null;
+  aPagar: number;
+  periodo: number;
+  pago: number;
+};
+
 type Dados = {
   papel: "owner" | "manager" | "cashier";
   usuarioId: string;
+  profissionalRestritoId: string | null;
   config: Config;
   regras: Regra[];
   vendedores: { userId: string; email: string }[];
-  resumo: { vendedorId: string; aPagar: number; periodo: number; pago: number }[];
+  resumo: ResumoItem[];
   lancamentos: Lancamento[];
-  pagamentos: { id: string; vendedorId: string; ate: string; total: number; pagoEm: string }[];
+  pagamentos: {
+    id: string;
+    vendedorId: string | null;
+    professionalId: string | null;
+    professionalName: string | null;
+    ate: string;
+    total: number;
+    pagoEm: string;
+  }[];
 };
 
 const rotuloEscopo: Record<Escopo, string> = {
@@ -69,6 +94,7 @@ export default function PaginaComissoes() {
   const hoje = hojeLocal();
   const [de, setDe] = useState(`${hoje.slice(0, 7)}-01`);
   const [ate, setAte] = useState(hoje);
+  const [filtroOrigem, setFiltroOrigem] = useState<"todos" | "service" | "product">("todos");
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
@@ -108,6 +134,14 @@ export default function PaginaComissoes() {
     if (id === dados?.usuarioId) return "Você";
 
     return dados?.vendedores.find((item) => item.userId === id)?.email ?? id.slice(0, 8);
+  }
+
+  function nomeBeneficiario(tipo: BeneficiarioTipo, id: string, nomeProfissional: string | null) {
+    if (tipo === "professional") {
+      return nomeProfissional || `Profissional (${id.slice(0, 8)})`;
+    }
+
+    return nomeVendedor(id);
   }
 
   function nomeAlvo(regra: Regra) {
@@ -183,8 +217,10 @@ export default function PaginaComissoes() {
     }
   }
 
-  async function pagar(vendedorId: string) {
-    if (!(await confirmarDialogo(`Pagar as comissões de ${nomeVendedor(vendedorId)} até ${ate}?`))) return;
+  async function pagar(item: ResumoItem) {
+    const nome = nomeBeneficiario(item.beneficiarioTipo, item.beneficiarioId, item.beneficiarioNome);
+
+    if (!(await confirmarDialogo(`Pagar as comissões de ${nome} até ${ate}?`))) return;
 
     setOcupado(true);
     setErro("");
@@ -194,7 +230,11 @@ export default function PaginaComissoes() {
       const resposta = await fetch("/api/v1/commissions/pay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vendedorId, ate }),
+        body: JSON.stringify({
+          vendedorId: item.beneficiarioId,
+          tipo: item.beneficiarioTipo,
+          ate,
+        }),
       });
 
       if (!resposta.ok) throw new Error(await lerErro(resposta));
@@ -208,7 +248,23 @@ export default function PaginaComissoes() {
     }
   }
 
-  const meuResumo = dados?.resumo.find((item) => item.vendedorId === dados.usuarioId);
+  const meuResumo = useMemo(() => {
+    const itens = dados?.resumo ?? [];
+
+    return {
+      aPagar: itens.reduce((soma, item) => soma + item.aPagar, 0),
+      periodo: itens.reduce((soma, item) => soma + item.periodo, 0),
+      pago: itens.reduce((soma, item) => soma + item.pago, 0),
+    };
+  }, [dados]);
+
+  const lancamentosFiltrados = useMemo(() => {
+    const lista = dados?.lancamentos ?? [];
+
+    if (filtroOrigem === "todos") return lista;
+
+    return lista.filter((item) => item.origem === filtroOrigem);
+  }, [dados, filtroOrigem]);
 
   return (
     <section className="space-y-6">
@@ -235,16 +291,17 @@ export default function PaginaComissoes() {
 
         {!admin ? (
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
-            <Card titulo="A receber" valor={brl.format(meuResumo?.aPagar ?? 0)} descricao="Saldo ainda não pago" />
-            <Card titulo="No período" valor={brl.format(meuResumo?.periodo ?? 0)} descricao="Vendas menos estornos" />
-            <Card titulo="Pago no período" valor={brl.format(meuResumo?.pago ?? 0)} />
+            <Card titulo="A receber" valor={brl.format(meuResumo.aPagar)} descricao="Saldo ainda não pago" />
+            <Card titulo="No período" valor={brl.format(meuResumo.periodo)} descricao="Vendas e serviços menos estornos" />
+            <Card titulo="Pago no período" valor={brl.format(meuResumo.pago)} />
           </div>
         ) : (
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm">
+            <table className="w-full min-w-[620px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-3">Vendedor</th>
+                  <th className="py-3">Beneficiário</th>
+                  <th className="py-3">Tipo</th>
                   <th className="py-3">No período</th>
                   <th className="py-3">Pago no período</th>
                   <th className="py-3">Saldo a pagar</th>
@@ -254,14 +311,28 @@ export default function PaginaComissoes() {
               <tbody>
                 {(dados?.resumo ?? []).length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-4 text-slate-500">
+                    <td colSpan={6} className="py-4 text-slate-500">
                       Nenhuma comissão no período.
                     </td>
                   </tr>
                 ) : (
                   (dados?.resumo ?? []).map((item) => (
-                    <tr key={item.vendedorId} className="border-b border-slate-100 text-slate-700">
-                      <td className="py-3 font-medium">{nomeVendedor(item.vendedorId)}</td>
+                    <tr key={item.chave} className="border-b border-slate-100 text-slate-700">
+                      <td className="py-3 font-medium">
+                        {nomeBeneficiario(item.beneficiarioTipo, item.beneficiarioId, item.beneficiarioNome)}
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className={
+                            "rounded-full px-2.5 py-0.5 text-xs font-semibold " +
+                            (item.beneficiarioTipo === "professional"
+                              ? "bg-purple-100 text-purple-800"
+                              : "bg-slate-100 text-slate-700")
+                          }
+                        >
+                          {item.beneficiarioTipo === "professional" ? "Profissional (Serviços)" : "Vendedor (Produtos)"}
+                        </span>
+                      </td>
                       <td className="py-3">{brl.format(item.periodo)}</td>
                       <td className="py-3">{brl.format(item.pago)}</td>
                       <td className="py-3 font-semibold">{brl.format(item.aPagar)}</td>
@@ -270,7 +341,7 @@ export default function PaginaComissoes() {
                           <button
                             type="button"
                             disabled={ocupado}
-                            onClick={() => pagar(item.vendedorId)}
+                            onClick={() => pagar(item)}
                             className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                           >
                             Pagar até {ate.split("-").reverse().join("/")}
@@ -287,19 +358,44 @@ export default function PaginaComissoes() {
       </div>
 
       <div className="rounded-3xl bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-900">Extrato do período</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-900">Extrato do período</h2>
 
-        {(dados?.lancamentos ?? []).length === 0 ? (
+          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+            {(
+              [
+                ["todos", "Todos"],
+                ["service", "Serviços"],
+                ["product", "Produtos"],
+              ] as const
+            ).map(([valor, rotulo]) => (
+              <button
+                key={valor}
+                type="button"
+                onClick={() => setFiltroOrigem(valor)}
+                className={
+                  "rounded-lg px-3 py-1.5 transition " +
+                  (filtroOrigem === valor ? "bg-white text-purple-700 shadow-sm" : "text-slate-600 hover:text-slate-900")
+                }
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {lancamentosFiltrados.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">Nenhum lançamento no período.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[820px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-3">Data</th>
                   <th className="py-3">Venda</th>
-                  {admin ? <th className="py-3">Vendedor</th> : null}
-                  <th className="py-3">Produto</th>
+                  {admin ? <th className="py-3">Beneficiário</th> : null}
+                  <th className="py-3">Origem</th>
+                  <th className="py-3">Item</th>
                   <th className="py-3">Base</th>
                   <th className="py-3">%</th>
                   <th className="py-3">Comissão</th>
@@ -307,7 +403,7 @@ export default function PaginaComissoes() {
                 </tr>
               </thead>
               <tbody>
-                {(dados?.lancamentos ?? []).map((linha) => (
+                {lancamentosFiltrados.map((linha) => (
                   <tr
                     key={linha.id}
                     className={`border-b border-slate-100 text-slate-700 ${
@@ -319,7 +415,23 @@ export default function PaginaComissoes() {
                       #{String(linha.vendaNumero).padStart(6, "0")}
                       {linha.tipo === "reversal" ? " (estorno)" : ""}
                     </td>
-                    {admin ? <td className="py-3">{nomeVendedor(linha.vendedorId)}</td> : null}
+                    {admin ? (
+                      <td className="py-3">
+                        {nomeBeneficiario(linha.beneficiarioTipo, linha.beneficiarioId, linha.beneficiarioNome)}
+                      </td>
+                    ) : null}
+                    <td className="py-3">
+                      <span
+                        className={
+                          "rounded-full px-2 py-0.5 text-xs font-semibold " +
+                          (linha.origem === "service"
+                            ? "bg-purple-100 text-purple-800"
+                            : "bg-slate-100 text-slate-700")
+                        }
+                      >
+                        {linha.origem === "service" ? "Serviço" : "Produto"}
+                      </span>
+                    </td>
                     <td className="py-3">
                       {linha.produto}
                       {linha.quantidade ? ` × ${linha.quantidade}` : ""}
@@ -340,11 +452,11 @@ export default function PaginaComissoes() {
 
       {admin ? (
         <div className="rounded-3xl bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-900">Regras de comissão</h2>
+          <h2 className="text-lg font-bold text-slate-900">Regras de comissão (produtos)</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Vale a regra mais específica: produto ou kit, depois categoria, depois vendedor e por fim o
-            padrão da loja. A comissão é calculada em cada venda e gravada; mudar a regra não altera
-            vendas anteriores. {dono ? "" : "Somente o proprietário altera as regras."}
+            Para produtos, vale a regra mais específica: produto ou kit, depois categoria, depois vendedor e por fim o
+            padrão da loja. Para serviços da agenda, vale o percentual do profissional no serviço, depois o do serviço e
+            por fim o padrão da loja. {dono ? "" : "Somente o proprietário altera as regras."}
           </p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -398,7 +510,7 @@ export default function PaginaComissoes() {
                 {regras.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-4 text-slate-500">
-                      Nenhuma regra. Sem regra, nenhuma comissão é gerada.
+                      Nenhuma regra. Sem regra, nenhuma comissão é gerada para produtos.
                     </td>
                   </tr>
                 ) : (
@@ -522,7 +634,7 @@ export default function PaginaComissoes() {
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-3">Pago em</th>
-                  <th className="py-3">Vendedor</th>
+                  <th className="py-3">Beneficiário</th>
                   <th className="py-3">Até</th>
                   <th className="py-3">Total</th>
                 </tr>
@@ -531,7 +643,11 @@ export default function PaginaComissoes() {
                 {(dados?.pagamentos ?? []).map((pagamento) => (
                   <tr key={pagamento.id} className="border-b border-slate-100 text-slate-700">
                     <td className="py-3">{new Date(pagamento.pagoEm).toLocaleDateString("pt-BR")}</td>
-                    <td className="py-3">{nomeVendedor(pagamento.vendedorId)}</td>
+                    <td className="py-3">
+                      {pagamento.professionalId
+                        ? pagamento.professionalName || `Profissional (${pagamento.professionalId.slice(0, 8)})`
+                        : nomeVendedor(pagamento.vendedorId ?? "")}
+                    </td>
                     <td className="py-3">{pagamento.ate.split("-").reverse().join("/")}</td>
                     <td className="py-3 font-semibold">{brl.format(pagamento.total)}</td>
                   </tr>

@@ -45,6 +45,7 @@ export const commissionConfigSchema = z
 
 export const payCommissionSchema = z.object({
   vendedorId: z.string().uuid(),
+  tipo: z.enum(['seller', 'professional']).default('seller'),
   ate: data,
 });
 
@@ -62,13 +63,15 @@ type RuleRow = {
 
 type EmbutidoVenda = { receipt_number: number } | { receipt_number: number }[] | null;
 type EmbutidoItem =
-  | { product_name: string; quantity: number }
-  | { product_name: string; quantity: number }[]
+  | { product_name: string; quantity: number; service_id: string | null }
+  | { product_name: string; quantity: number; service_id: string | null }[]
   | null;
 
 type LinhaRow = {
   id: string;
   seller_id: string;
+  professional_id: string | null;
+  professional_name: string | null;
   kind: 'sale' | 'reversal';
   base_amount: number;
   percent: number;
@@ -78,6 +81,23 @@ type LinhaRow = {
   created_at: string;
   sales: EmbutidoVenda;
   sale_items: EmbutidoItem;
+};
+
+type AbertaRow = {
+  seller_id: string;
+  professional_id: string | null;
+  professional_name: string | null;
+  amount: number;
+};
+
+type PagamentoRow = {
+  id: string;
+  seller_id: string | null;
+  professional_id: string | null;
+  professional_name: string | null;
+  until_date: string;
+  total: number;
+  paid_at: string;
 };
 
 function primeiro<T>(valor: T | T[] | null): T | null {
@@ -111,7 +131,7 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
       : Promise.resolve({ data: [], error: null }),
     ctx.supabase
       .from('sale_commissions')
-      .select('seller_id, amount')
+      .select('seller_id, professional_id, professional_name, amount')
       .eq('tenant_id', ctx.tenantId)
       .eq('status', 'approved')
       .is('payout_id', null)
@@ -119,7 +139,7 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
     ctx.supabase
       .from('sale_commissions')
       .select(
-        'id, seller_id, kind, base_amount, percent, amount, rule_scope, status, created_at, sales(receipt_number), sale_items(product_name, quantity)'
+        'id, seller_id, professional_id, professional_name, kind, base_amount, percent, amount, rule_scope, status, created_at, sales(receipt_number), sale_items(product_name, quantity, service_id)'
       )
       .eq('tenant_id', ctx.tenantId)
       .gte('created_at', `${de}T00:00:00-03:00`)
@@ -128,7 +148,7 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
       .limit(1000),
     ctx.supabase
       .from('commission_payouts')
-      .select('id, seller_id, until_date, total, paid_at')
+      .select('id, seller_id, professional_id, professional_name, until_date, total, paid_at')
       .eq('tenant_id', ctx.tenantId)
       .order('paid_at', { ascending: false })
       .limit(50),
@@ -152,22 +172,48 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
     exclude_owner: true,
   };
 
-  const aPagarPorVendedor = new Map<string, number>();
+  const aPagarPorChave = new Map<string, number>();
+  const metaPorChave = new Map<string, { tipo: 'seller' | 'professional'; id: string; nome: string | null }>();
 
-  for (const linha of (abertas.data ?? []) as { seller_id: string; amount: number }[]) {
-    aPagarPorVendedor.set(
-      linha.seller_id,
-      (aPagarPorVendedor.get(linha.seller_id) ?? 0) + Number(linha.amount)
-    );
+  for (const linha of (abertas.data ?? []) as AbertaRow[]) {
+    const tipo: 'seller' | 'professional' = linha.professional_id ? 'professional' : 'seller';
+    const id = linha.professional_id ?? linha.seller_id;
+    const chave = `${tipo}:${id}`;
+
+    aPagarPorChave.set(chave, (aPagarPorChave.get(chave) ?? 0) + Number(linha.amount));
+
+    if (!metaPorChave.has(chave)) {
+      metaPorChave.set(chave, { tipo, id, nome: linha.professional_name ?? null });
+    }
   }
 
   const lancamentos = ((linhas.data ?? []) as unknown as LinhaRow[]).map((linha) => {
     const venda = primeiro(linha.sales);
     const item = primeiro(linha.sale_items);
+    const tipoBeneficiario: 'seller' | 'professional' = linha.professional_id ? 'professional' : 'seller';
+    const beneficiarioId = linha.professional_id ?? linha.seller_id;
+    const chave = `${tipoBeneficiario}:${beneficiarioId}`;
+
+    if (!metaPorChave.has(chave)) {
+      metaPorChave.set(chave, {
+        tipo: tipoBeneficiario,
+        id: beneficiarioId,
+        nome: linha.professional_name ?? null,
+      });
+    }
+
+    const origem: 'service' | 'product' =
+      linha.rule_scope === 'service' || Boolean(item?.service_id) || Boolean(linha.professional_id)
+        ? 'service'
+        : 'product';
 
     return {
       id: linha.id,
       vendedorId: linha.seller_id,
+      beneficiarioId,
+      beneficiarioTipo: tipoBeneficiario,
+      beneficiarioNome: linha.professional_name ?? null,
+      origem,
       tipo: linha.kind,
       vendaNumero: venda ? Number(venda.receipt_number) : 0,
       produto: item?.product_name ?? '—',
@@ -181,22 +227,23 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
     };
   });
 
-  const vendedoresIds = new Set<string>([
-    ...aPagarPorVendedor.keys(),
-    ...lancamentos.map((linha) => linha.vendedorId),
-  ]);
-
-  const resumo = [...vendedoresIds].map((vendedorId) => {
-    const doVendedor = lancamentos.filter((linha) => linha.vendedorId === vendedorId);
+  const resumo = [...metaPorChave.entries()].map(([chave, meta]) => {
+    const doBeneficiario = lancamentos.filter(
+      (linha) => linha.beneficiarioTipo === meta.tipo && linha.beneficiarioId === meta.id
+    );
 
     return {
-      vendedorId,
-      aPagar: arredondar(aPagarPorVendedor.get(vendedorId) ?? 0),
+      chave,
+      vendedorId: meta.id,
+      beneficiarioId: meta.id,
+      beneficiarioTipo: meta.tipo,
+      beneficiarioNome: meta.nome,
+      aPagar: arredondar(aPagarPorChave.get(chave) ?? 0),
       periodo: arredondar(
-        doVendedor.filter((linha) => linha.status !== 'canceled').reduce((soma, linha) => soma + linha.valor, 0)
+        doBeneficiario.filter((linha) => linha.status !== 'canceled').reduce((soma, linha) => soma + linha.valor, 0)
       ),
       pago: arredondar(
-        doVendedor.filter((linha) => linha.status === 'paid').reduce((soma, linha) => soma + linha.valor, 0)
+        doBeneficiario.filter((linha) => linha.status === 'paid').reduce((soma, linha) => soma + linha.valor, 0)
       ),
     };
   });
@@ -204,6 +251,7 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
   return {
     papel: ctx.role,
     usuarioId: ctx.userId,
+    profissionalRestritoId: ctx.restrictedProfessionalId,
     periodo: { de, ate },
     config: { enabled: ajustes.enabled, base: ajustes.base, excluirDono: ajustes.exclude_owner },
     regras: ((regras.data ?? []) as RuleRow[]).map((regra) => ({
@@ -219,11 +267,11 @@ export async function getCommissions(ctx: AuthContext, de: string, ate: string) 
     })),
     resumo,
     lancamentos,
-    pagamentos: (
-      (pagamentos.data ?? []) as { id: string; seller_id: string; until_date: string; total: number; paid_at: string }[]
-    ).map((pagamento) => ({
+    pagamentos: ((pagamentos.data ?? []) as PagamentoRow[]).map((pagamento) => ({
       id: pagamento.id,
       vendedorId: pagamento.seller_id,
+      professionalId: pagamento.professional_id,
+      professionalName: pagamento.professional_name,
       ate: pagamento.until_date,
       total: Number(pagamento.total),
       pagoEm: pagamento.paid_at,
@@ -254,11 +302,21 @@ export async function saveCommissionConfig(
 }
 
 export async function payCommissions(ctx: AuthContext, input: z.infer<typeof payCommissionSchema>) {
-  const { data: payoutId, error } = await ctx.supabase.rpc('pay_commissions', {
-    p_tenant_id: ctx.tenantId,
-    p_seller_id: input.vendedorId,
-    p_until: input.ate,
-  });
+  const rpcName = input.tipo === 'professional' ? 'pay_professional_commissions' : 'pay_commissions';
+  const rpcArgs =
+    input.tipo === 'professional'
+      ? {
+          p_tenant_id: ctx.tenantId,
+          p_professional_id: input.vendedorId,
+          p_until: input.ate,
+        }
+      : {
+          p_tenant_id: ctx.tenantId,
+          p_seller_id: input.vendedorId,
+          p_until: input.ate,
+        };
+
+  const { data: payoutId, error } = await ctx.supabase.rpc(rpcName, rpcArgs);
 
   if (error) {
     if (error.message.includes('proprietário')) {
@@ -266,7 +324,7 @@ export async function payCommissions(ctx: AuthContext, input: z.infer<typeof pay
     }
 
     if (error.message.includes('Nada a pagar')) {
-      throw new ApiError(422, 'NOTHING_TO_PAY', 'Não há saldo positivo para pagar a este vendedor.');
+      throw new ApiError(422, 'NOTHING_TO_PAY', 'Não há saldo positivo para pagar a este beneficiário.');
     }
 
     throw new ApiError(400, 'COMMISSION_PAY_FAILED', error.message);

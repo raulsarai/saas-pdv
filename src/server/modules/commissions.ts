@@ -114,7 +114,7 @@ export function hojeSaoPaulo() {
 }
 
 export async function getCommissions(ctx: AuthContext, de: string, ate: string) {
-  const admin = ctx.role !== 'cashier';
+  const admin = ctx.role === 'owner' || ctx.role === 'manager';
 
   const [config, regras, abertas, linhas, pagamentos, equipe] = await Promise.all([
     ctx.supabase

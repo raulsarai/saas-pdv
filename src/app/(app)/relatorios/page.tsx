@@ -1,4 +1,3 @@
-// CentralRelatorios
 import Link from "next/link";
 
 const relatorios = [
@@ -18,6 +17,31 @@ const relatorios = [
     texto: "Posição por variação, valor em estoque a custo, itens zerados e com estoque baixo.",
   },
   {
+    href: "/relatorios/reposicao",
+    titulo: "Sugestão de compra",
+    texto: "Reposição calculada por giro e cobertura em dias para evitar ruptura de estoque.",
+  },
+  {
+    href: "/relatorios/curva-abc",
+    titulo: "Curva ABC",
+    texto: "Classificação dos produtos que mais concentram faturamento e giro no período.",
+  },
+  {
+    href: "/relatorios/cmv",
+    titulo: "CMV",
+    texto: "Custo das mercadorias vendidas agrupado por produto, categoria e período.",
+  },
+  {
+    href: "/relatorios/perdas",
+    titulo: "Perdas de estoque",
+    texto: "Avarias, vencimentos e quebras registradas com custo total de perda.",
+  },
+  {
+    href: "/relatorios/cancelamentos",
+    titulo: "Cancelamentos",
+    texto: "Vendas canceladas no período, motivos registrados e impacto no faturamento.",
+  },
+  {
     href: "/relatorios/uso-interno",
     titulo: "Uso interno / cortesia",
     texto: "Retiradas sem cobrança, com motivo, autorizador e custo real.",
@@ -33,14 +57,14 @@ const relatorios = [
     texto: "Receita, descontos, custo e margem das vendas feitas com promoção.",
   },
   {
-    href: "/caixa",
-    titulo: "Caixa",
-    texto: "Abertura, sangrias, suprimentos e fechamento de caixa. Abre na tela de Caixa.",
+    href: "/relatorios/caixa",
+    titulo: "Fechamentos de caixa",
+    texto: "Histórico de sessões fechadas, conferência por forma de pagamento e quebras.",
   },
   {
     href: "/comissoes",
     titulo: "Comissões",
-    texto: "Comissões por vendedor e pagamentos. Abre na tela de Comissões.",
+    texto: "Comissões por vendedor e profissional, extrato exportável e pagamentos.",
   },
   {
     href: "/fidelidade",

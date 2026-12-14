@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BotoesExportar from "./BotoesExportar";
+import type { DadosExportacao } from "../lib/exportar";
 import { brl, classeInput } from "../lib/dominio";
 
 type Campanha = {
@@ -16,6 +18,13 @@ type Campanha = {
 type Resposta = {
   campanhas: Campanha[];
   totais: { unidades: number; receita: number; desconto: number; custo: number; margem: number };
+};
+
+const rotulosPeriodo: Record<number, string> = {
+  7: "Últimos 7 dias",
+  30: "Últimos 30 dias",
+  90: "Últimos 90 dias",
+  365: "Último ano",
 };
 
 export default function RelatorioPromocoes() {
@@ -44,6 +53,40 @@ export default function RelatorioPromocoes() {
     };
   }, [dias]);
 
+  function montarExportacao(): DadosExportacao {
+    const campanhas = dados?.campanhas ?? [];
+    const totais = dados?.totais ?? { unidades: 0, receita: 0, desconto: 0, custo: 0, margem: 0 };
+
+    return {
+      arquivo: `relatorio-promocoes-${dias}-dias`,
+      titulo: "Resultado de promoções",
+      periodo: rotulosPeriodo[dias] ?? `Últimos ${dias} dias`,
+      resumo: [
+        { rotulo: "Receita promocional", valor: brl.format(totais.receita) },
+        { rotulo: "Desconto concedido", valor: brl.format(totais.desconto) },
+        { rotulo: "Unidades vendidas", valor: String(totais.unidades) },
+        { rotulo: "Margem", valor: `${totais.margem.toFixed(1)}%` },
+      ],
+      colunas: [
+        { titulo: "Campanha", tipo: "texto" },
+        { titulo: "Unidades", tipo: "inteiro" },
+        { titulo: "Receita", tipo: "moeda" },
+        { titulo: "Desconto", tipo: "moeda" },
+        { titulo: "Custo", tipo: "moeda" },
+        { titulo: "Margem", tipo: "percentual" },
+      ],
+      linhas: campanhas.map((item) => [
+        item.nome,
+        item.unidades,
+        item.receita,
+        item.desconto,
+        item.custo,
+        item.margem,
+      ]),
+      total: ["Total", totais.unidades, totais.receita, totais.desconto, totais.custo, totais.margem],
+    };
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -54,19 +97,26 @@ export default function RelatorioPromocoes() {
           </p>
         </div>
 
-        <label className="text-sm font-medium text-slate-700">
-          Período
-          <select
-            value={dias}
-            onChange={(evento) => setDias(Number(evento.target.value))}
-            className={classeInput + " mt-1 block"}
-          >
-            <option value={7}>Últimos 7 dias</option>
-            <option value={30}>Últimos 30 dias</option>
-            <option value={90}>Últimos 90 dias</option>
-            <option value={365}>Último ano</option>
-          </select>
-        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm font-medium text-slate-700">
+            Período
+            <select
+              value={dias}
+              onChange={(evento) => setDias(Number(evento.target.value))}
+              className={classeInput + " mt-1 block"}
+            >
+              <option value={7}>Últimos 7 dias</option>
+              <option value={30}>Últimos 30 dias</option>
+              <option value={90}>Últimos 90 dias</option>
+              <option value={365}>Último ano</option>
+            </select>
+          </label>
+
+          <BotoesExportar
+            dados={montarExportacao}
+            desabilitado={!dados || dados.campanhas.length === 0}
+          />
+        </div>
       </div>
 
       {erro ? (

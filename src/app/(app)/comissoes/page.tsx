@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Campo, Card } from "../../components/ui";
 import CampoNumero from "../../components/CampoNumero";
+import BotoesExportar from "../../components/BotoesExportar";
+import type { DadosExportacao } from "../../lib/exportar";
 import { useDados } from "../../dados/DadosProvider";
 import { brl, classeInput, gerarId, hojeLocal } from "../../lib/dominio";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
@@ -266,6 +268,86 @@ export default function PaginaComissoes() {
     return lista.filter((item) => item.origem === filtroOrigem);
   }, [dados, filtroOrigem]);
 
+  function montarExportacao(): DadosExportacao {
+    const periodoTexto = `${de.split("-").reverse().join("/")} a ${ate.split("-").reverse().join("/")}`;
+    const totalBase = lancamentosFiltrados.reduce((soma, item) => soma + item.base, 0);
+    const totalComissao = lancamentosFiltrados
+      .filter((item) => item.status !== "canceled")
+      .reduce((soma, item) => soma + item.valor, 0);
+
+    const colunas = admin
+      ? [
+          { titulo: "Data", tipo: "texto" as const },
+          { titulo: "Venda", tipo: "texto" as const },
+          { titulo: "Beneficiário", tipo: "texto" as const },
+          { titulo: "Origem", tipo: "texto" as const },
+          { titulo: "Item", tipo: "texto" as const },
+          { titulo: "Base", tipo: "moeda" as const },
+          { titulo: "%", tipo: "percentual" as const },
+          { titulo: "Comissão", tipo: "moeda" as const },
+          { titulo: "Situação", tipo: "texto" as const },
+        ]
+      : [
+          { titulo: "Data", tipo: "texto" as const },
+          { titulo: "Venda", tipo: "texto" as const },
+          { titulo: "Origem", tipo: "texto" as const },
+          { titulo: "Item", tipo: "texto" as const },
+          { titulo: "Base", tipo: "moeda" as const },
+          { titulo: "%", tipo: "percentual" as const },
+          { titulo: "Comissão", tipo: "moeda" as const },
+          { titulo: "Situação", tipo: "texto" as const },
+        ];
+
+    const linhas = lancamentosFiltrados.map((linha) => {
+      const dataTexto = new Date(linha.data).toLocaleDateString("pt-BR");
+      const vendaTexto = `#${String(linha.vendaNumero).padStart(6, "0")}${linha.tipo === "reversal" ? " (estorno)" : ""}`;
+      const origemTexto = linha.origem === "service" ? "Serviço" : "Produto";
+      const itemTexto = `${linha.produto}${linha.quantidade ? ` × ${linha.quantidade}` : ""}`;
+
+      if (admin) {
+        return [
+          dataTexto,
+          vendaTexto,
+          nomeBeneficiario(linha.beneficiarioTipo, linha.beneficiarioId, linha.beneficiarioNome),
+          origemTexto,
+          itemTexto,
+          linha.base,
+          linha.percentual,
+          linha.valor,
+          rotuloStatus[linha.status],
+        ];
+      }
+
+      return [
+        dataTexto,
+        vendaTexto,
+        origemTexto,
+        itemTexto,
+        linha.base,
+        linha.percentual,
+        linha.valor,
+        rotuloStatus[linha.status],
+      ];
+    });
+
+    const total = admin
+      ? ["Total", "", "", "", "", totalBase, "", totalComissao, ""]
+      : ["Total", "", "", "", totalBase, "", totalComissao, ""];
+
+    return {
+      arquivo: `comissoes-${de}-a-${ate}`,
+      titulo: admin ? "Extrato de comissões da equipe" : "Extrato de minhas comissões",
+      periodo: `Período: ${periodoTexto}`,
+      resumo: [
+        { rotulo: "Lançamentos", valor: String(lancamentosFiltrados.length) },
+        { rotulo: "Total de comissões", valor: brl.format(totalComissao) },
+      ],
+      colunas,
+      linhas,
+      total,
+    };
+  }
+
   return (
     <section className="space-y-6">
       <div className="rounded-3xl bg-white p-6 shadow-sm">
@@ -361,7 +443,9 @@ export default function PaginaComissoes() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold text-slate-900">Extrato do período</h2>
 
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-3">
+            <BotoesExportar dados={montarExportacao} desabilitado={lancamentosFiltrados.length === 0} />
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
             {(
               [
                 ["todos", "Todos"],
@@ -381,6 +465,7 @@ export default function PaginaComissoes() {
                 {rotulo}
               </button>
             ))}
+            </div>
           </div>
         </div>
 

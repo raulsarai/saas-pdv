@@ -1,82 +1,77 @@
-# Sinal na reserva + Gateway de pagamento (Mercado Pago)
+# Google Agenda por profissional
 
-Pacote com a migration e o código da primeira fase.
+## Arquivos
 
-## Conteúdo
+- supabase/migrations/20261215000060_google_agenda.sql
+- src/server/modules/google-calendar.ts
+- src/app/api/integracao/google/conectar/route.ts
+- src/app/api/integracao/google/callback/route.ts
+- src/app/api/cron/google-calendar/route.ts
+- src/app/(app)/configuracoes/google-agenda/page.tsx
 
-- supabase/migrations/20261215000059_pagamentos_sinal.sql
-- src/server/modules/payments.ts
-- src/app/api/public/agendamento/sinal/route.ts
-- src/app/api/public/webhooks/mercado-pago/route.ts
-- src/app/(app)/configuracoes/pagamentos/page.tsx
+## 1. Google Cloud
 
-## 1. Aplicar a migration
+1. Crie um projeto em console.cloud.google.com.
+2. Ative a Google Calendar API.
+3. Em "Tela de consentimento OAuth", configure como externo e adicione seu e-mail como testador.
+4. Em "Credenciais", crie um ID do cliente OAuth do tipo Aplicativo da Web.
+5. Em "URIs de redirecionamento autorizados", adicione:
+   http://localhost:3000/api/integracao/google/callback
+   https://SEU-DOMINIO/api/integracao/google/callback
 
-Opção A, com a CLI:
+## 2. Variáveis de ambiente
 
-    npx supabase db push
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+GOOGLE_STATE_SECRET=uma-frase-aleatoria-longa
+CRON_SECRET=outra-frase-aleatoria
 
-Opção B, pelo painel: abra o SQL Editor do Supabase, cole o conteúdo do arquivo
-20261215000059_pagamentos_sinal.sql e execute.
+A CRON_SECRET protege a rota de sincronização.
 
-Confira se as funções existem:
+## 3. Banco
 
-    SELECT proname FROM pg_proc
-    WHERE proname IN ('list_payment_gateways', 'save_payment_gateway',
-                      'get_payment_gateway_secret', 'confirm_deposit');
+npx supabase db push
 
-Devem aparecer 4 linhas.
+Confira:
 
-## 2. Copiar o código
+SELECT proname FROM pg_proc WHERE proname IN
+('save_calendar_connection','list_calendar_connections',
+ 'delete_calendar_connection','get_calendar_refresh_token');
 
-Copie as pastas `src` para a raiz do projeto, mantendo os caminhos.
+## 4. Menu
 
-A tela fica em /configuracoes/pagamentos. Para chegar nela pelo menu, adicione um
-link para `/configuracoes/pagamentos` em src/app/(app)/configuracoes/page.tsx.
+Adicione em src/app/components/Shell.tsx, grupo Administração:
 
-## 3. Variáveis de ambiente
+{ href: "/configuracoes/google-agenda", label: "Google Agenda" },
 
-Nenhuma variável nova é necessária. O projeto já usa:
+## 5. Cron
 
-- NEXT_PUBLIC_SUPABASE_URL
-- SUPABASE_SERVICE_ROLE_KEY (obrigatória nas rotas de sinal e webhook)
+Configure um agendador chamando a cada 5 minutos:
 
-## 4. Configurar o Mercado Pago
+GET https://SEU-DOMINIO/api/cron/google-calendar
+Header: x-cron-secret: $CRON_SECRET
 
-1. Acesse o painel de desenvolvedores do Mercado Pago.
-2. Crie uma aplicação e copie o Access Token (teste ou produção).
-3. No sistema, abra Configurações > Pagamentos.
-4. Escolha Mercado Pago, o ambiente, informe o Access Token e o percentual do sinal.
-5. Salve. O token vai para o Supabase Vault.
-6. No painel do Mercado Pago, cadastre a URL de webhook:
+No Vercel, use vercel.json:
 
-    https://SEU-DOMINIO/api/public/webhooks/mercado-pago
+{
+  "crons": [
+    { "path": "/api/cron/google-calendar", "schedule": "*/5 * * * *" }
+  ]
+}
 
-   Marque o evento "Pagamentos".
+Atenção: o cron da Vercel não envia cabeçalho customizado. Nesse caso, troque a
+validação por um parâmetro na query ou por um segredo na URL.
 
-## 5. Testar
+## 6. Testar
 
-1. Faça uma reserva pública e guarde o token do agendamento.
-2. Chame a rota de sinal:
+1. Acesse Configurações > Google Agenda.
+2. Clique em Conectar Google no profissional desejado.
+3. Autorize com a conta que tem a agenda.
+4. Crie um agendamento confirmado para esse profissional.
+5. Rode a rota do cron manualmente e confira o evento na agenda.
 
-    curl -X POST https://SEU-DOMINIO/api/public/agendamento/sinal \
-      -H "Content-Type: application/json" \
-      -d '{"token":"TOKEN_DO_AGENDAMENTO"}'
+## Limitações desta fase
 
-3. A resposta traz qr_code, qr_code_base64 e expires_at.
-4. Pague o PIX no sandbox. O Mercado Pago chama o webhook.
-5. Confira o resultado:
-
-    SELECT a.id, a.status, a.deposit_status, d.status, d.paid_at
-    FROM appointments a
-    JOIN appointment_deposits d ON d.appointment_id = a.id
-    ORDER BY d.created_at DESC;
-
-O esperado é deposit_status = 'paid' e o agendamento saindo de pending para confirmed.
-
-## Observações
-
-- O webhook ainda não valida a assinatura x-signature. Antes de produção, implemente
-  a validação com o segredo salvo em webhookSecret.
-- O bloqueio temporário da vaga (deposit_hold_minutes) ainda não tem job de expiração.
-- A integração com o Google Agenda por profissional é a fase seguinte.
+- Sincronização apenas do sistema para o Google.
+- Bloqueios criados direto no Google ainda não viram indisponibilidade no /agendar.
+- Eventos são atualizados pelo cron, com atraso de até 5 minutos.

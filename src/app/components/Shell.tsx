@@ -8,6 +8,8 @@ import { classeInput } from "../lib/dominio";
 import { Miniatura, CupomVisual } from "./ui";
 import ImpressaoCupom from "./ImpressaoCupom";
 import { useDados } from "../dados/DadosProvider";
+import GuardaRota from "./GuardaRota";
+import { usePermissoes } from "../lib/usePermissoes";
 
 const grupos = [
   {
@@ -47,6 +49,7 @@ const grupos = [
     itens: [
       { href: "/configuracoes", label: "Configurações" },
       { href: "/configuracoes/equipe", label: "Equipe" },
+      { href: "/configuracoes/papeis", label: "Papéis" },
       { href: "/configuracoes/auditoria", label: "Auditoria" },
       { href: "/configuracoes/seguranca", label: "Segurança" },
       { href: "/configuracoes/whatsapp", label: "WhatsApp" },
@@ -96,6 +99,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   const pathname = usePathname();
   const router = useRouter();
+  const { podeRota } = usePermissoes();
   const [menuAberto, setMenuAberto] = useState<string | null>(null);
   const menuRef = useRef<HTMLElement>(null);
 
@@ -224,8 +228,11 @@ export default function Shell({ children }: { children: ReactNode }) {
                 </Link>
 
                 {grupos.map((grupo) => {
+                  const itens = grupo.itens.filter((item) => podeRota(item.href));
+
+                  if (itens.length === 0) return null;
                   const aberto = menuAberto === grupo.nome;
-                  const ativoNoGrupo = grupo.itens.some((item) =>
+                  const ativoNoGrupo = itens.some((item) =>
                     itemAtivo(pathname, item.href),
                   );
 
@@ -248,7 +255,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
                       {aberto ? (
                         <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
-                          {grupo.itens.map((item) => (
+                          {itens.map((item) => (
                             <Link
                               key={item.href}
                               href={item.href}
@@ -277,7 +284,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </p>
         ) : null}
 
-        {children}
+        <GuardaRota>{children}</GuardaRota>
       </div>
 
       {cupomAberto ? (

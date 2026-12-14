@@ -1,44 +1,23 @@
-# Estoque mínimo + sugestão de compra
-
-## Arquivos
-
-- supabase/migrations/20261215000061_reposicao_estoque.sql
-- src/app/(app)/reposicao/page.tsx
+# Reposição v2
 
 ## Aplicar
 
-unzip -o ~/Downloads/reposicao.zip -d .
+unzip -o ~/Downloads/reposicao-v2.zip -d .
 npx supabase db push
+python3 aplicar.py
 
-Confira as funções:
-
-SELECT proname FROM pg_proc
-WHERE proname IN ('purchase_suggestions', 'set_variant_min_stock');
-
-## Menu
-
-Em src/app/components/Shell.tsx, grupo Cadastros:
-
-{ href: "/reposicao", label: "Reposição" },
+O script:
+1. adiciona o item Reposição no menu (grupo Cadastros);
+2. insere o componente EstoqueMinimo no dashboard, acima das promoções.
 
 ## O que mudou
 
-- product_variants.min_stock: mínimo por variação. Vazio usa 5 como padrão.
-- suppliers.lead_time_days: prazo de entrega, padrão 7 dias.
-- purchase_suggestions: calcula giro dos últimos N dias e a quantidade a comprar.
-- set_variant_min_stock: atualiza o mínimo pela própria tela.
+- purchase_suggestions agora ignora vendas com status canceled ou canceled_at preenchido.
+- Novo bloco Estoque minimo no dashboard, usando o mínimo por variação.
+- Link direto para /reposicao.
 
-## Fórmula
+## Observação
 
-comprar = media_diaria * (prazo + 7) + minimo - estoque
-
-O item entra na lista quando o estoque está abaixo do mínimo ou quando
-os dias restantes são menores que o prazo mais 3 dias.
-
-## Limitações
-
-- Vendas canceladas ainda entram no giro, porque a tabela de vendas não é
-  filtrada por status nesta consulta.
-- O prazo do fornecedor é editável apenas no banco ou na tela de fornecedores,
-  se ela expuser o campo.
-- Ainda não gera pedido de compra automaticamente.
+O bloco antigo "Estoque baixo", baseado no limite global, continua na tela.
+Ele será removido quando o DadosProvider passar a calcular por min_stock,
+o que exige refatorar um arquivo de 87 KB.

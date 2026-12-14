@@ -7,6 +7,7 @@ import {
 import { Miniatura, Card, BarraLista } from "../../components/ui";
 import { useDados } from "../../dados/DadosProvider";
 import PainelPromocoes from "../../components/PainelPromocoes";
+import EstoqueMinimo from "../../components/EstoqueMinimo";
 
 export default function PaginaDashboard() {
   const {
@@ -111,6 +112,8 @@ export default function PaginaDashboard() {
             valor={String(indicadores.unidadesEstoque)}
           />
         </div>
+
+        <EstoqueMinimo />
 
         <PainelPromocoes />
 

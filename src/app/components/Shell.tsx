@@ -49,6 +49,7 @@ const grupos = [
       { href: "/configuracoes/auditoria", label: "Auditoria" },
       { href: "/configuracoes/seguranca", label: "Segurança" },
       { href: "/configuracoes/catalogo", label: "Catálogo online" },
+      { href: "/reposicao", label: "Reposição" },
       { href: "/configuracoes/pagamentos", label: "Pagamentos" },
     ],
   },

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Campo } from "./ui";
+import EtiquetaPlano from "./EtiquetaPlano";
+import { usePlano } from "../lib/usePlano";
 import { buscarCep } from "../lib/cep";
 import { registrarConsentimento } from "../lib/crm";
 import {
@@ -41,6 +43,9 @@ export default function NovoClienteRapido({
   aoCriar,
   aoFechar,
 }: Props) {
+  const { permite } = usePlano();
+  const podeNascimento = permite("cli.nascimento");
+  const podeMarketing = permite("cli.marketing");
   const [dados, setDados] = useState(vazio);
   const [maisDados, setMaisDados] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -254,10 +259,12 @@ export default function NovoClienteRapido({
               <Campo rotulo="Nascimento">
                 <input
                   type="date"
+                disabled={!podeNascimento}
                   value={dados.nascimento}
                   onChange={(evento) => alterar("nascimento", evento.target.value)}
-                  className={classeInput}
+                  className={classeInput + " disabled:cursor-not-allowed disabled:opacity-50"}
                 />
+              <EtiquetaPlano recurso="cli.nascimento" className="mt-1" />
               </Campo>
 
               <div className="grid gap-4 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)]">
@@ -336,16 +343,18 @@ export default function NovoClienteRapido({
             </div>
           ) : null}
 
-          <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3">
+          <label className={"flex items-start gap-3 rounded-2xl bg-slate-50 p-3" + (podeMarketing ? "" : " cursor-not-allowed opacity-60")}>
             <input
               type="checkbox"
-              checked={marketing}
+              checked={marketing && podeMarketing}
+              disabled={!podeMarketing}
               onChange={(evento) => setMarketing(evento.target.checked)}
               className="mt-1 h-4 w-4"
             />
             <span className="text-sm text-slate-600">
               <strong className="block font-semibold text-slate-800">
                 Aceita receber promoções e novidades
+                <EtiquetaPlano recurso="cli.marketing" className="ml-1.5 align-middle" />
               </strong>
               Consentimento registrado com data e hora.
             </span>

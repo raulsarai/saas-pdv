@@ -61,6 +61,12 @@ export type Recurso =
   | "pdv.pedidos_catalogo"
   | "pdv.modo_caixa"
   | "cli.completo"
+  | "cli.marketing"
+  | "cli.nascimento"
+  | "cli.historico"
+  | "cli.aniversariantes"
+  | "cli.inativos"
+  | "cli.fidelidade"
   | "prod.recorte"
   | "prod.kits"
   | "prod.insumos"
@@ -122,7 +128,13 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "pdv.reabrir": { plano: "pro", nome: "Reabrir venda" },
   "pdv.pedidos_catalogo": { plano: "pro", nome: "Importar pedido do catálogo" },
   "pdv.modo_caixa": { plano: "essencial", nome: "Modo caixa" },
-  "cli.completo": { plano: "pro", nome: "Cadastro completo de cliente" },
+  "cli.completo": { plano: "essencial", nome: "Cadastro completo de cliente" },
+  "cli.marketing": { plano: "pro", nome: "Consentimento de promoções e novidades" },
+  "cli.nascimento": { plano: "pro", nome: "Aniversário do cliente" },
+  "cli.historico": { plano: "pro", nome: "Histórico de compras do cliente" },
+  "cli.aniversariantes": { plano: "pro", nome: "Aniversariantes" },
+  "cli.inativos": { plano: "pro", nome: "Clientes inativos" },
+  "cli.fidelidade": { plano: "pro", nome: "Fidelidade e cashback" },
   "prod.recorte": { plano: "pro", nome: "Editor de recorte de imagem" },
   "prod.kits": { plano: "pro", nome: "Kits (produto composto)" },
   "prod.insumos": { plano: "pro", nome: "Ficha técnica com insumos" },

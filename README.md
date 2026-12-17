@@ -1,8 +1,6 @@
-# Perdas e cortesia no Scale
 ```bash
 cd ~/precificacao-beleza
-unzip -o ~/Downloads/lumos-scale-perdas-cortesia.zip -d .
-node scripts/mover-para-scale.mjs
+unzip -o ~/Downloads/lumos-etiqueta-fix.zip -d .
 npx supabase db push
 npm run build
 ```

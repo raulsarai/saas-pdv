@@ -14,6 +14,9 @@ import { registrarConsentimento } from "../../lib/crm";
 import Aniversariantes from "../../components/Aniversariantes";
 import HistoricoCliente from "../../components/HistoricoCliente";
 import Paginacao from "../../components/Paginacao";
+import EtiquetaPlano from "../../components/EtiquetaPlano";
+import { usePlano } from "../../lib/usePlano";
+import { rotuloBloqueio } from "../../lib/planos";
 
 type Cliente = {
   id: string;
@@ -49,6 +52,9 @@ const vazio: Omit<Cliente, "id"> = {
 };
 
 export default function ClientesPage() {
+  const { permite } = usePlano();
+  const podeNascimento = permite("cli.nascimento");
+  const podeMarketing = permite("cli.marketing");
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [busca, setBusca] = useState("");
   const [form, setForm] = useState<Omit<Cliente, "id">>(vazio);
@@ -252,7 +258,7 @@ export default function ClientesPage() {
 
   return (
     <section className="space-y-6">
-      <Aniversariantes />
+      {permite("cli.aniversariantes") ? <Aniversariantes /> : null}
       <div className="min-w-0 rounded-3xl bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">
           {editando ? "Editar cliente" : "Novo cliente"}
@@ -308,22 +314,26 @@ export default function ClientesPage() {
             <Campo rotulo="Nascimento">
               <input
                 type="date"
+                disabled={!podeNascimento}
                 value={form.nascimento}
                 onChange={(evento) => alterar("nascimento", evento.target.value)}
-                className={classeInput + " w-full"}
+                className={classeInput + " w-full disabled:cursor-not-allowed disabled:opacity-50"}
               />
+              <EtiquetaPlano recurso="cli.nascimento" className="mt-1" />
             </Campo>
 
-            <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 sm:col-span-2">
+            <label className={"flex items-start gap-3 rounded-2xl bg-slate-50 p-4 sm:col-span-2" + (podeMarketing ? "" : " cursor-not-allowed opacity-60")}>
               <input
                 type="checkbox"
-                checked={marketing}
+                checked={marketing && podeMarketing}
+              disabled={!podeMarketing}
                 onChange={(evento) => setMarketing(evento.target.checked)}
                 className="mt-1 h-4 w-4"
               />
               <span className="text-sm text-slate-600">
                 <strong className="block font-semibold text-slate-800">
                   Aceita receber promoções e novidades
+                <EtiquetaPlano recurso="cli.marketing" className="ml-1.5 align-middle" />
                 </strong>
                 Consentimento registrado com data e hora. O cliente pode sair quando quiser.
               </span>
@@ -484,10 +494,12 @@ export default function ClientesPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    disabled={!permite("cli.historico")}
+                    title={permite("cli.historico") ? undefined : rotuloBloqueio("cli.historico")}
                     onClick={() => setHistorico({ id: cliente.id, nome: cliente.nome })}
-                    className="rounded-xl bg-purple-50 px-3 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-100"
+                    className="rounded-xl bg-purple-50 px-3 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-100 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Histórico
+                    Histórico<EtiquetaPlano recurso="cli.historico" className="ml-1.5" />
                   </button>
                   <button
                     type="button"

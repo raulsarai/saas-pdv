@@ -1,5 +1,6 @@
 import { withAuth } from '@/server/http/with-auth';
 import { ApiError, parseJsonBody } from '@/server/http/api-error';
+import { planoDoTenant } from '@/server/modules/plan-guard';
 
 type ItemCotacao = {
   variant_id: string;
@@ -16,6 +17,9 @@ export const POST = withAuth(['owner', 'manager', 'cashier'], async (req, ctx) =
   }
 
   const ids = [...new Set(itens.map((item) => item.variant_id))];
+
+  const plano = await planoDoTenant(ctx.tenantId);
+  const promocoesLiberadas = plano !== 'essencial';
 
   const { data: variantes, error } = await ctx.supabase
     .from('product_variants')
@@ -49,14 +53,17 @@ export const POST = withAuth(['owner', 'manager', 'cashier'], async (req, ctx) =
       item.modality === 'atacado' ? produto.wholesale_price : produto.retail_price,
     );
 
-    const { data: promo, error: erroPromo } = await ctx.supabase.rpc('preco_promocional', {
-      p_variant_id: item.variant_id,
-      p_preco_base: base,
-    });
-
-    if (erroPromo) {
-      throw new ApiError(400, 'PRICING_FAILED', erroPromo.message);
-    }
+    const promo = promocoesLiberadas
+      ? await ctx.supabase
+          .rpc('preco_promocional', {
+            p_variant_id: item.variant_id,
+            p_preco_base: base,
+          })
+          .then(({ data, error }) => {
+            if (error) throw new ApiError(400, 'PRICING_FAILED', error.message);
+            return data;
+          })
+      : null;
 
     const preco = Number(promo?.preco ?? base);
     const original = Number(promo?.preco_original ?? base);

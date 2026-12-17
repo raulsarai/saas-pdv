@@ -1,7 +1,7 @@
 ```bash
 cd ~/precificacao-beleza
-unzip -o ~/Downloads/lumos-fase-15b.zip -d .
-node scripts/aplicar-fase-15b.mjs
+unzip -o ~/Downloads/lumos-fase-15d.zip -d .
+node scripts/aplicar-fase-15d.mjs
 npx supabase db push
 npm run build
 ```

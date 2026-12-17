@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AuthContext } from '@/server/http/with-auth';
 import { ApiError } from '@/server/http/api-error';
+import { planoDoTenant } from '@/server/modules/plan-guard';
 import { verificarReservas } from '@/server/modules/catalog-orders';
 import {
   existeFuncionario,
@@ -268,6 +269,9 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
     { preco: number; original: number; promotion_id: string | null; nome: string | null; max_por_venda: number }
   >();
 
+  const plano = await planoDoTenant(ctx.tenantId);
+  const promocoesLiberadas = plano !== 'essencial';
+
   for (const item of input.items) {
     const chave = `${item.variant_id}|${item.modality}`;
 
@@ -282,10 +286,12 @@ export async function createSale(ctx: AuthContext, input: CreateSaleInput) {
     const basePrice =
       item.modality === 'atacado' ? Number(prod.wholesale_price) : Number(prod.retail_price);
 
-    const { data: promo, error: erroPromo } = await ctx.supabase.rpc('preco_promocional', {
-      p_variant_id: item.variant_id,
-      p_preco_base: basePrice,
-    });
+    const { data: promo, error: erroPromo } = promocoesLiberadas
+      ? await ctx.supabase.rpc('preco_promocional', {
+          p_variant_id: item.variant_id,
+          p_preco_base: basePrice,
+        })
+      : { data: null, error: null };
 
     if (erroPromo) {
       throw new ApiError(400, 'PRICING_FAILED', erroPromo.message);

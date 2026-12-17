@@ -4,13 +4,16 @@ import { useState } from "react";
 import { lerImagem } from "../lib/dominio";
 import type { Produto } from "../lib/dominio";
 import { useDados } from "../dados/DadosProvider";
+import { usePlano } from "../lib/usePlano";
+import { LIMITES } from "../lib/planos";
 
-const MAXIMO_TOTAL = 8;
 
 type ComGaleria = Produto & { galeria?: string[] };
 
 export default function GaleriaDoProduto() {
   const { produto, setProduto, ativo } = useDados();
+  const { plano } = usePlano();
+  const MAXIMO_TOTAL: number = LIMITES.fotosPorProduto[plano];
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 

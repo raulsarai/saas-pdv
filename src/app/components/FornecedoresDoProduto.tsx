@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect as useEffectPlano } from "react";
+import { usePlano } from "../lib/usePlano";
+import { rotuloBloqueio } from "../lib/planos";
+
 import { useState } from "react";
 import { Campo, Miniatura } from "./ui";
 import SelectBusca from "./SelectBusca";
@@ -9,7 +13,7 @@ import { useDados } from "../dados/DadosProvider";
 import { classeInput, vinculosDoProduto } from "../lib/dominio";
 import type { VinculoFornecedor } from "../lib/dominio";
 
-export default function FornecedoresDoProduto() {
+function FornecedoresDoProdutoInterno() {
   const { produto, setProduto, fornecedores, ativo } = useDados();
   const [modal, setModal] = useState<{ editarId: string | null } | null>(null);
 
@@ -229,6 +233,30 @@ export default function FornecedoresDoProduto() {
           aoFechar={() => setModal(null)}
         />
       ) : null}
+    </div>
+  );
+}
+
+
+export default function FornecedoresDoProduto() {
+  const { permite, carregando } = usePlano();
+
+  if (carregando) return null;
+
+  if (permite("prod.fornecedores")) return <FornecedoresDoProdutoInterno />;
+
+  return (
+    <div className="relative">
+      <span className="absolute right-3 top-3 z-10 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white shadow">
+        {rotuloBloqueio("prod.fornecedores")}
+      </span>
+      <div
+        inert
+        aria-disabled="true"
+        className="pointer-events-none select-none opacity-50 grayscale"
+      >
+        <FornecedoresDoProdutoInterno />
+      </div>
     </div>
   );
 }

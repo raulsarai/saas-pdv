@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect as useEffectPlano } from "react";
+import { usePlano } from "../lib/usePlano";
+import { rotuloBloqueio } from "../lib/planos";
+
 import { useState } from "react";
 import { Campo } from "./ui";
 import SelectBusca from "./SelectBusca";
@@ -9,7 +13,7 @@ import { useDados } from "../dados/DadosProvider";
 import { brl, calcularCustoUnitario, classeInput, rotuloVariacao } from "../lib/dominio";
 import type { ItemKit, Produto } from "../lib/dominio";
 
-export default function KitDoProduto() {
+function KitDoProdutoInterno() {
   const { produto, setProduto, produtos, todosAtributos, atacadoAtivo } = useDados();
   const [descontoPct, setDescontoPct] = useState(0);
   const [descontoValor, setDescontoValor] = useState(0);
@@ -348,6 +352,30 @@ export default function KitDoProduto() {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+
+export default function KitDoProduto() {
+  const { permite, carregando } = usePlano();
+
+  if (carregando) return null;
+
+  if (permite("prod.kits")) return <KitDoProdutoInterno />;
+
+  return (
+    <div className="relative">
+      <span className="absolute right-3 top-3 z-10 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white shadow">
+        {rotuloBloqueio("prod.kits")}
+      </span>
+      <div
+        inert
+        aria-disabled="true"
+        className="pointer-events-none select-none opacity-50 grayscale"
+      >
+        <KitDoProdutoInterno />
+      </div>
     </div>
   );
 }

@@ -67,10 +67,12 @@ export type Recurso =
   | "prod.fornecedores"
   | "prod.importacao"
   | "prod.atualizacao_massa"
+  | "prod.atacado"
   | "catalogo.vitrine"
   | "catalogo.whatsapp"
   | "catalogo.pedidos"
-  | "catalogo.reserva";
+  | "catalogo.reserva"
+  | "estoque.perdas";
 
 export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "dash.indicadores": { plano: "essencial", nome: "Indicadores do período" },
@@ -92,8 +94,8 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "rel.clientes": { plano: "essencial", nome: "Relatório de clientes" },
   "rel.cancelamentos": { plano: "essencial", nome: "Relatório de cancelamentos" },
   "rel.caixa": { plano: "essencial", nome: "Relatório de caixa" },
-  "rel.uso_interno": { plano: "pro", nome: "Relatório de uso interno / cortesia" },
-  "rel.perdas": { plano: "pro", nome: "Relatório de perdas" },
+  "rel.uso_interno": { plano: "scale", nome: "Relatório de uso interno / cortesia" },
+  "rel.perdas": { plano: "scale", nome: "Relatório de perdas" },
   "rel.promocoes": { plano: "pro", nome: "Relatório de promoções" },
   "rel.reposicao": { plano: "pro", nome: "Relatório de reposição" },
   "rel.fidelidade": { plano: "pro", nome: "Fidelidade e cashback" },
@@ -109,7 +111,7 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "pdv.cliente_rapido": { plano: "essencial", nome: "Cadastro rápido de cliente" },
   "pdv.exigir_nome": { plano: "pro", nome: "Exigir nome do cliente" },
   "pdv.desc_funcionario": { plano: "pro", nome: "Desconto de funcionário" },
-  "pdv.cortesia": { plano: "pro", nome: "Uso interno / cortesia" },
+  "pdv.cortesia": { plano: "scale", nome: "Uso interno / cortesia" },
   "pdv.cashback": { plano: "pro", nome: "Cashback no PDV" },
   "pdv.promocoes": { plano: "pro", nome: "Promoções automáticas no PDV" },
   "pdv.comissao": { plano: "scale", nome: "Comissão do vendedor" },
@@ -127,10 +129,12 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "prod.fornecedores": { plano: "pro", nome: "Fornecedores por produto" },
   "prod.importacao": { plano: "pro", nome: "Importação de produtos por planilha" },
   "prod.atualizacao_massa": { plano: "pro", nome: "Atualização em massa por planilha" },
+  "prod.atacado": { plano: "pro", nome: "Preço de atacado no cadastro" },
   "catalogo.vitrine": { plano: "essencial", nome: "Catálogo público (vitrine)" },
   "catalogo.whatsapp": { plano: "pro", nome: "Botão de WhatsApp no catálogo" },
   "catalogo.pedidos": { plano: "pro", nome: "Pedidos e carrinho no catálogo" },
   "catalogo.reserva": { plano: "pro", nome: "Reserva de estoque e fila de pedidos" },
+  "estoque.perdas": { plano: "scale", nome: "Perdas de estoque" },
 };
 
 export function nivel(plano: Plano) {
@@ -146,5 +150,5 @@ export function planoDoRecurso(recurso: Recurso) {
 }
 
 export function rotuloBloqueio(recurso: Recurso) {
-  return `Disponível no plano ${NOME_PLANO[planoDoRecurso(recurso)]}`;
+  return `${NOME_PLANO[planoDoRecurso(recurso)].toUpperCase()}`;
 }

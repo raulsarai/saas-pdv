@@ -1,5 +1,10 @@
 "use client";
 
+import type { ComponentProps } from "react";
+import { useEffect as useEffectPlano } from "react";
+import { usePlano } from "../lib/usePlano";
+import BloqueioPlano from "./BloqueioPlano";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -14,7 +19,7 @@ const VISOR = 320;
 const SAIDA = 480;
 const ZOOM_MAXIMO = 4;
 
-export default function EditorRecorte({
+function EditorRecorteInterno({
   origem,
   proporcao = 1,
   aoConfirmar,
@@ -269,4 +274,20 @@ export default function EditorRecorte({
     </div>,
     document.body,
   );
+}
+
+
+export default function EditorRecorte(props: ComponentProps<typeof EditorRecorteInterno>) {
+  const { permite, carregando } = usePlano();
+  const liberado = permite("prod.recorte");
+  const { origem, aoConfirmar } = props;
+
+  useEffectPlano(() => {
+    if (!carregando && !liberado) aoConfirmar(origem);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregando, liberado, origem]);
+
+  if (carregando || !liberado) return null;
+
+  return <EditorRecorteInterno {...props} />;
 }

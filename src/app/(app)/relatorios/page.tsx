@@ -39,13 +39,13 @@ export default function CentralRelatorios() {
               className="group relative cursor-not-allowed rounded-3xl border border-dashed border-slate-300 bg-white/60 p-6"
             >
               <span className="pointer-events-none absolute -top-3 left-6 z-10 hidden rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white shadow-lg group-hover:block">
-                Disponível no plano {NOME_PLANO[plano]}
+                {NOME_PLANO[plano].toUpperCase()}
               </span>
 
               <h2 className="text-base font-bold text-slate-400">{item.titulo}</h2>
               <p className="mt-2 text-sm text-slate-400">{item.texto}</p>
               <span className="mt-4 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
-                Disponível no plano {NOME_PLANO[plano]}
+                {NOME_PLANO[plano].toUpperCase()}
               </span>
             </div>
           );

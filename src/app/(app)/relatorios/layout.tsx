@@ -61,7 +61,7 @@ export default function RelatoriosLayout({ children }: { children: ReactNode }) 
                     role="tooltip"
                     className="pointer-events-none absolute -top-9 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white shadow-lg group-hover:block group-focus:block"
                   >
-                    Disponível no plano {plano}
+                    {plano.toUpperCase()}
                   </span>
                 </span>
               );

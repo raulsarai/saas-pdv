@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect as useEffectPlano } from "react";
+import { usePlano } from "../lib/usePlano";
+import { rotuloBloqueio } from "../lib/planos";
+
 import { Campo } from "./ui";
 import SelectBusca from "./SelectBusca";
 import CampoNumero from "./CampoNumero";
@@ -16,7 +20,7 @@ function moeda(valor: number) {
   });
 }
 
-export default function InsumosDoProduto() {
+function InsumosDoProdutoInterno() {
   const { produto, setProduto } = useDados();
   const { insumos, permitido, carregado } = useInsumos();
 
@@ -136,6 +140,30 @@ export default function InsumosDoProduto() {
           (somados ao custo unitário real)
         </span>
       </p>
+    </div>
+  );
+}
+
+
+export default function InsumosDoProduto() {
+  const { permite, carregando } = usePlano();
+
+  if (carregando) return null;
+
+  if (permite("prod.insumos")) return <InsumosDoProdutoInterno />;
+
+  return (
+    <div className="relative">
+      <span className="absolute right-3 top-3 z-10 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white shadow">
+        {rotuloBloqueio("prod.insumos")}
+      </span>
+      <div
+        inert
+        aria-disabled="true"
+        className="pointer-events-none select-none opacity-50 grayscale"
+      >
+        <InsumosDoProdutoInterno />
+      </div>
     </div>
   );
 }

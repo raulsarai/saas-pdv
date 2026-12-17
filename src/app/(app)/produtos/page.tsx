@@ -30,6 +30,7 @@ import ValorDaCompra from "../../components/ValorDaCompra";
 import SelectBusca from "../../components/SelectBusca";
 import Paginacao from "../../components/Paginacao";
 import { useDados } from "../../dados/DadosProvider";
+import { usePlano } from "../../lib/usePlano";
 
 export default function PaginaProdutos() {
   const {
@@ -76,6 +77,9 @@ export default function PaginaProdutos() {
     adicionarOpcao,
     excluirOpcao
   } = useDados();
+
+  const { permite: permitePlano } = usePlano();
+  const atacadoLiberado = atacadoAtivo && permitePlano("prod.atacado");
 
   const [usaVariacoes, setUsaVariacoes] = useState(false);
   const [aguardandoSalvar, setAguardandoSalvar] = useState(false);
@@ -643,7 +647,7 @@ export default function PaginaProdutos() {
                   </Campo>
                 ) : null}
 
-                {atacadoAtivo ? (
+                {atacadoLiberado ? (
                   <Campo rotulo="Margem desejada no atacado (%)">
                     <CampoNumero
                       valor={produto.margemAtacado}
@@ -667,7 +671,7 @@ export default function PaginaProdutos() {
                   </Campo>
                 ) : null}
 
-                {atacadoAtivo ? (
+                {atacadoLiberado ? (
                   <Campo rotulo="Preço de venda no atacado (R$)">
                     <CampoNumero
                       valor={produto.precoVendaAtacado}
@@ -827,7 +831,7 @@ export default function PaginaProdutos() {
                         <th className="py-3">Lucro varejo</th>
                       </>
                     ) : null}
-                    {atacadoAtivo ? (
+                    {atacadoLiberado ? (
                       <>
                         <th className="py-3">Atacado</th>
                         <th className="py-3">Lucro atacado</th>
@@ -941,7 +945,7 @@ export default function PaginaProdutos() {
                             </td>
                           </>
                         ) : null}
-                        {atacadoAtivo ? (
+                        {atacadoLiberado ? (
                           <>
                             <td className="py-3">
                               {brl.format(item.precoVendaAtacado)}

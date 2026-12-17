@@ -10,7 +10,7 @@ export default function BloqueioPlano({
   compacto?: boolean;
 }) {
   const plano = planoDoRecurso(recurso);
-  const rotulo = `Disponível no plano ${NOME_PLANO[plano]}`;
+  const rotulo = `${NOME_PLANO[plano].toUpperCase()}`;
 
   if (compacto) {
     return (

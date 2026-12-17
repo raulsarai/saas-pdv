@@ -82,6 +82,7 @@ export type Recurso =
   | "catalogo.reserva"
   | "equipe.auditoria"
   | "equipe.papeis"
+  | "equipe.login"
   | "integ.google_agenda"
   | "integ.pagamentos"
   | "integ.whatsapp"
@@ -163,6 +164,7 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "catalogo.reserva": { plano: "pro", nome: "Reserva de estoque e fila de pedidos" },
   "equipe.auditoria": { plano: "pro", nome: "Auditoria" },
   "equipe.papeis": { plano: "scale", nome: "Papéis e permissões personalizados" },
+  "equipe.login": { plano: "pro", nome: "Tela de login personalizada" },
   "integ.google_agenda": { plano: "scale", nome: "Google Agenda" },
   "integ.pagamentos": { plano: "scale", nome: "Pagamentos online" },
   "integ.whatsapp": { plano: "scale", nome: "WhatsApp (notificações)" },

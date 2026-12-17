@@ -10,6 +10,8 @@ export const NOME_PLANO: Record<Plano, string> = {
 
 export const LIMITES = {
   fotosPorProduto: { essencial: 3, pro: 5, scale: 8 },
+  produtos: { essencial: 100, pro: 1000, scale: null },
+  clientes: { essencial: 300, pro: 3000, scale: null },
 } as const;
 
 export type Recurso =

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { classeInput } from "../../../lib/dominio";
 import { ImagemUpload } from "../../../components/ui";
+import EtiquetaPlano from "../../../components/EtiquetaPlano";
+import { usePlano } from "../../../lib/usePlano";
 
 type Configuracao = {
   enabled: boolean;
@@ -47,6 +49,9 @@ const secao = "min-w-0 rounded-3xl bg-white p-6 shadow-sm";
 const rotuloCampo = "grid gap-1 text-sm font-medium text-slate-700";
 const caixa = "flex items-start gap-2 rounded-2xl border border-slate-200 p-3 text-sm text-slate-700";
 
+const bloqueioInterno =
+  "[&_label]:cursor-not-allowed [&_label]:opacity-60 [&_input:disabled]:cursor-not-allowed [&_input:disabled]:opacity-60";
+
 function gerarSlug(texto: string) {
   return texto
     .toLowerCase()
@@ -59,6 +64,9 @@ function gerarSlug(texto: string) {
 }
 
 export default function ConfiguracoesCatalogo() {
+  const { permite } = usePlano();
+  const pedidosLiberado = permite("catalogo.pedidos");
+  const whatsappLiberado = permite("catalogo.whatsapp");
   const [form, setForm] = useState<Configuracao | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [novo, setNovo] = useState(false);
@@ -400,7 +408,17 @@ export default function ConfiguracoesCatalogo() {
       <section className={secao}>
         <h2 className="text-lg font-bold text-slate-900">Situação da loja e como comprar</h2>
         <div className="mt-4 grid gap-3">
-          {marcar("ordersEnabled", "Receber pedidos online (carrinho)", "O cliente monta o pedido e envia pelo catálogo. Os pedidos aparecem em Vendas → Pedidos do catálogo.")}
+          {!pedidosLiberado ? (
+            <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <EtiquetaPlano recurso="catalogo.pedidos" />
+              Pedidos online e reserva de estoque
+            </p>
+          ) : null}
+          <fieldset
+            disabled={!pedidosLiberado}
+            className={"contents " + (pedidosLiberado ? "" : bloqueioInterno)}
+          >
+            {marcar("ordersEnabled", "Receber pedidos online (carrinho)", "O cliente monta o pedido e envia pelo catálogo. Os pedidos aparecem em Vendas → Pedidos do catálogo.")}
           <label className={rotuloCampo}>
             Horas de reserva do estoque (0 = sem prazo)
             <input
@@ -416,6 +434,7 @@ export default function ConfiguracoesCatalogo() {
               Enquanto o pedido estiver em aberto e dentro do prazo, o estoque fica separado e não aparece para outros clientes nem para venda direta.
             </span>
           </label>
+          </fieldset>
           {marcar("paused", "Catálogo em pausa", "Mostra um aviso no topo e esconde os botões de pedido. Os produtos continuam visíveis.")}
           <label className={rotuloCampo}>
             Mensagem de pausa
@@ -435,7 +454,11 @@ export default function ConfiguracoesCatalogo() {
       </section>
 
       <section className={secao}>
-        <h2 className="text-lg font-bold text-slate-900">Pedido pelo WhatsApp</h2>
+        <h2 className="text-lg font-bold text-slate-900">Pedido pelo WhatsApp <EtiquetaPlano recurso="catalogo.whatsapp" className="ml-2 align-middle" /></h2>
+        <fieldset
+          disabled={!whatsappLiberado}
+          className={"min-w-0 border-0 p-0 " + (whatsappLiberado ? "" : bloqueioInterno)}
+        >
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
             {marcar("whatsappIncludePrice", "Enviar o preço do produto")}
@@ -456,6 +479,7 @@ export default function ConfiguracoesCatalogo() {
             <input value={dados.whatsappMessage} onChange={(evento) => alterar("whatsappMessage", evento.target.value)} className={classeInput} />
           </label>
         </div>
+        </fieldset>
       </section>
 
       <div className="flex justify-end">

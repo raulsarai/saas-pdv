@@ -1,37 +1,38 @@
 import { readFileSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 
-function ler(arquivo) {
-  if (!existsSync(arquivo)) { console.error("Arquivo não encontrado: " + arquivo); process.exit(1); }
-  return readFileSync(arquivo, "utf8");
-}
-function gravar(arquivo, texto) {
-  if (!existsSync(arquivo + ".bak-fase15")) copyFileSync(arquivo, arquivo + ".bak-fase15");
-  writeFileSync(arquivo, texto);
-  console.log("Atualizado: " + arquivo);
-}
-function falhar(msg) { console.error(msg + " Nada foi alterado neste arquivo."); process.exit(1); }
+function ler(a) { if (!existsSync(a)) { console.error("Arquivo não encontrado: " + a); process.exit(1); } return readFileSync(a, "utf8"); }
+function gravar(a, t) { if (!existsSync(a + ".bak-fase15")) copyFileSync(a, a + ".bak-fase15"); writeFileSync(a, t); console.log("Atualizado: " + a); }
+function falhar(m) { console.error(m + " Nada foi alterado neste arquivo."); process.exit(1); }
 
-/* ---------- PDV ---------- */
 const pdv = "src/app/(app)/pdv/page.tsx";
 let p = ler(pdv);
 
 if (p.includes('permite("pdv.cortesia")')) {
   console.log("Já aplicado: " + pdv);
 } else {
-  if (!p.includes("usePlano")) {
-    p = p.replace(/(import [^\n]*from "\.\.\/\.\.\/\.\.\/components\/ui";)/, '$1\nimport { usePlano } from "../../../lib/usePlano";');
-    p = p.replace(/(export default function [A-Za-z0-9_]+\(\) \{)/, '$1\n  const { permite } = usePlano();');
+  const hook = p.match(/const \{([\s\S]*?)\} = usePlano\(\);/);
+
+  if (hook) {
+    if (!hook[1].includes("permite")) {
+      p = p.replace(hook[0], "const {" + hook[1].replace(/\s*$/, "") + ", permite } = usePlano();");
+      console.log("permite adicionado ao hook existente do PDV.");
+    }
+  } else {
+    if (!p.includes("usePlano")) {
+      p = p.replace(/(import [^\n]*from "\.\.\/\.\.\/\.\.\/components\/ui";)/, '$1\nimport { usePlano } from "../../../lib/usePlano";');
+      p = p.replace(/(export default function [A-Za-z0-9_]+\(\) \{)/, '$1\n  const { permite } = usePlano();');
+    }
+
+    if (!/const \{[^}]*permite[^}]*\} = usePlano\(\);/.test(p)) falhar("Não foi possível inserir o hook de plano em " + pdv + ".");
   }
 
-  if (!p.includes("const { permite } = usePlano();")) falhar("Hook de plano não encontrado em " + pdv + ".");
-
-  if (!/permite\("pdv\.cashback"\)/.test(p)) {
+  if (!p.includes('permite("pdv.cashback")')) {
     const ini = p.indexOf('<Campo rotulo="Cashback">');
     const fim = ini >= 0 ? p.indexOf("</Campo>", ini) : -1;
+
+    if (ini < 0 || fim < 0) falhar("Campo de cashback não encontrado em " + pdv + ".");
+
     const bloco = p.slice(ini, fim + "</Campo>".length);
-
-    if (!bloco.includes('rotulo="Cashback"')) falhar("Campo de cashback não encontrado em " + pdv + ".");
-
     p = p.replace(bloco, '{permite("pdv.cashback") ? (\n' + bloco + '\n            ) : null}');
     console.log("Cashback protegido por PRO.");
   }
@@ -53,7 +54,6 @@ if (p.includes('permite("pdv.cortesia")')) {
   gravar(pdv, p);
 }
 
-/* ---------- Configurações ---------- */
 const cfg = "src/app/(app)/configuracoes/page.tsx";
 let c = ler(cfg);
 
@@ -65,33 +65,29 @@ if (c.includes('permite("pdv.exigir_nome")')) {
     c = c.replace(/(export default function [A-Za-z0-9_]+\(\) \{)/, '$1\n  const { permite } = usePlano();');
   }
 
-  if (!c.includes("const { permite } = usePlano();")) falhar("Hook de plano não encontrado em " + cfg + ".");
+  if (!/const \{[^}]*permite[^}]*\} = usePlano\(\);/.test(c)) falhar("Hook de plano não encontrado em " + cfg + ".");
 
   if (!c.includes('permite("pdv.exigir_nome")')) {
-    const alvo = '<Caixa\n                  rotulo="Exigir nome do cliente para finalizar a venda"';
-    if (!c.includes(alvo)) falhar("Caixa 'Exigir nome do cliente' não encontrada em " + cfg + ".");
-    const fim = c.indexOf("/>", c.indexOf(alvo));
-    const bloco = c.slice(c.indexOf(alvo), fim + 2);
-    c = c.replace(bloco, '{permite("pdv.exigir_nome") ? (\n                ' + bloco + '\n                ) : null}');
+    const re = /<Caixa\s+rotulo="Exigir nome do cliente para finalizar a venda"[\s\S]*?\/>/;
+    const achado = c.match(re);
+
+    if (!achado) falhar("Caixa 'Exigir nome do cliente' não encontrada em " + cfg + ".");
+
+    c = c.replace(achado[0], '{permite("pdv.exigir_nome") ? (\n                ' + achado[0] + '\n                ) : null}');
     console.log("Exigir nome protegido por PRO.");
   }
 
   if (!c.includes('permite("pdv.impressao_termica")')) {
-    const alvo = '["impressora", "Impressora"],';
-    if (!c.includes(alvo)) falhar("Aba Impressora não encontrada em " + cfg + ".");
-    c = c.replace(alvo, '...(permite("pdv.impressao_termica") ? ([["impressora", "Impressora"]] as const) : []),');
+    if (!/\{\(\s*\[\s*\[\s*"empresa"/.test(c)) falhar("Lista de abas não encontrada em " + cfg + ".");
+
+    c = c.replace(
+      /\] as const\s*\)\.map\(\(\[valor, rotulo\]\) => \(/,
+      '] as const\n            )\n              .filter(([valor]) => valor !== "impressora" || permite("pdv.impressao_termica"))\n              .map(([valor, rotulo]) => (',
+    );
+
+    c = c.replace('{secaoConfig === "impressora" ? (', '{permite("pdv.impressao_termica") && secaoConfig === "impressora" ? (');
     console.log("Aba Impressora protegida por PRO.");
   }
 
   gravar(cfg, c);
-}
-
-/* ---------- Aba Impressora via URL direta ---------- */
-const cfgImp = "src/app/(app)/configuracoes/page.tsx";
-let ci = ler(cfgImp);
-
-if (!ci.includes('secaoConfig === "impressora" ? (') && !ci.includes('permite("pdv.impressao_termica") && secaoConfig')) {
-  const alvo = '{secaoConfig === "impressora" ? (';
-  if (!ci.includes(alvo)) console.error("Aviso: guarda da aba Impressora não aplicada.");
-  else { ci = ci.replace(alvo, '{permite("pdv.impressao_termica") && secaoConfig === "impressora" ? ('); gravar(cfgImp, ci); }
 }

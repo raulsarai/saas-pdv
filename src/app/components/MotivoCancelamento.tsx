@@ -1,5 +1,7 @@
 "use client";
 
+import { usePlano } from "../lib/usePlano";
+
 import { useEffect, useState } from "react";
 import { Campo } from "./ui";
 import { brl, classeInput } from "../lib/dominio";
@@ -22,6 +24,7 @@ const papeis: Record<string, string> = {
 };
 
 export default function MotivoCancelamento({ cupom, aoFechar, aoReaberto }: Props) {
+  const { permite } = usePlano();
   const dados = cupom.cancelamento;
   const [ehProprietario, setEhProprietario] = useState(false);
   const [reabrindo, setReabrindo] = useState(false);
@@ -128,7 +131,8 @@ export default function MotivoCancelamento({ cupom, aoFechar, aoReaberto }: Prop
                   A venda volta a valer: o estoque é baixado de novo, e comissões, cashback e
                   relatórios são refeitos. A reabertura fica na auditoria.
                 </p>
-                <button
+                {permite("pdv.reabrir") ? (
+                  <button
                   type="button"
                   disabled={enviando}
                   onClick={reabrir}
@@ -136,6 +140,11 @@ export default function MotivoCancelamento({ cupom, aoFechar, aoReaberto }: Prop
                 >
                   {enviando ? "Reabrindo..." : "Confirmar reabertura"}
                 </button>
+                ) : (
+                  <p className="mt-3 rounded-xl bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+                    Reabrir venda está disponível no plano PRO.
+                  </p>
+                )}
               </div>
             ) : (
               <button

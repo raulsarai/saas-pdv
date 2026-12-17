@@ -761,7 +761,8 @@ export default function PaginaPdv() {
                 </button>
               </Campo>
 
-              <Campo rotulo="Cashback">
+              {permite("pdv.cashback") ? (
+<Campo rotulo="Cashback">
                 <div className="flex h-11 items-center gap-2">
                   <button
                     type="button"
@@ -797,6 +798,7 @@ export default function PaginaPdv() {
                     : ""}
                 </p>
               </Campo>
+            ) : null}
             </div>
 
             <Campo rotulo="Pagamento">
@@ -859,7 +861,7 @@ export default function PaginaPdv() {
                   </span>
                 </div>
               ) : null}
-              {carrinho.length > 0 && temFuncionarios ? (
+              {carrinho.length > 0 && temFuncionarios && permite("pdv.desc_funcionario") ? (
                 descontoFuncionarioValor > 0 && funcionarioDesconto ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
                     <div className="min-w-0">
@@ -908,7 +910,7 @@ export default function PaginaPdv() {
               </div>
             </div>
 
-            {carrinho.length === 0 ? null : cortesia ? (
+            {carrinho.length === 0 || !permite("pdv.cortesia") ? null : cortesia ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-300 bg-sky-50 p-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-sky-900">

@@ -23,8 +23,10 @@ import ConfiguracaoLogin from "../../components/ConfiguracaoLogin";
 import ConfiguracaoImpressora from "../../components/ConfiguracaoImpressora";
 import { useDados } from "../../dados/DadosProvider";
 import { salvarSecaoConfig, useEstadoConfig } from "../../lib/useConfigSecoes";
+import { usePlano } from "../../lib/usePlano";
 
 export default function PaginaConfiguracoes() {
+  const { permite } = usePlano();
   const {
     produtos,
     vendas,
@@ -81,7 +83,10 @@ export default function PaginaConfiguracoes() {
                 ["aparencia", "Aparência"],
                 ["dados", "Dados e backup"],
               ] as const
-            ).map(([valor, rotulo]) => (
+            )
+              .filter(([valor]) => valor !== "impressora" || permite("pdv.impressao_termica"))
+              .filter(([valor]) => valor !== "login" || permite("equipe.login"))
+              .map(([valor, rotulo]) => (
               <button
                 key={valor}
                 onClick={() => setSecaoConfig(valor)}
@@ -140,7 +145,7 @@ export default function PaginaConfiguracoes() {
           ) : null}
         </div>
 
-        {secaoConfig === "impressora" ? (
+        {permite("pdv.impressao_termica") && secaoConfig === "impressora" ? (
           <ConfiguracaoImpressora />
         ) : null}
 
@@ -427,6 +432,7 @@ export default function PaginaConfiguracoes() {
                   </select>
                 </Campo>
 
+                {permite("pdv.exigir_nome") ? (
                 <Caixa
                   rotulo="Exigir nome do cliente para finalizar a venda"
                   marcado={config.comercial.exigirCliente}
@@ -434,6 +440,7 @@ export default function PaginaConfiguracoes() {
                     atualizarConfig("comercial", { exigirCliente: valor })
                   }
                 />
+                ) : null}
 
                 <Caixa
                   rotulo="Gerentes podem configurar o desconto de funcionário"
@@ -976,7 +983,7 @@ export default function PaginaConfiguracoes() {
           </div>
         ) : null}
 
-        {secaoConfig === "login" ? (
+        {permite("equipe.login") && secaoConfig === "login" ? (
           <ConfiguracaoLogin config={config} aoSalvar={marcarSalvo} />
         ) : null}
 

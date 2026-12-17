@@ -78,6 +78,13 @@ export type Recurso =
   | "catalogo.whatsapp"
   | "catalogo.pedidos"
   | "catalogo.reserva"
+  | "agenda.modulo"
+  | "comissoes.modulo"
+  | "estoque.reposicao"
+  | "estoque.promocoes"
+  | "estoque.compras"
+  | "estoque.fornecedores"
+  | "estoque.insumos"
   | "estoque.perdas";
 
 export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
@@ -146,6 +153,13 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "catalogo.whatsapp": { plano: "pro", nome: "Botão de WhatsApp no catálogo" },
   "catalogo.pedidos": { plano: "pro", nome: "Pedidos e carrinho no catálogo" },
   "catalogo.reserva": { plano: "pro", nome: "Reserva de estoque e fila de pedidos" },
+  "agenda.modulo": { plano: "scale", nome: "Agenda e serviços" },
+  "comissoes.modulo": { plano: "scale", nome: "Comissões" },
+  "estoque.reposicao": { plano: "pro", nome: "Sugestão de reposição" },
+  "estoque.promocoes": { plano: "pro", nome: "Promoções" },
+  "estoque.compras": { plano: "pro", nome: "Compras e entrada de mercadoria" },
+  "estoque.fornecedores": { plano: "pro", nome: "Fornecedores" },
+  "estoque.insumos": { plano: "pro", nome: "Insumos (matéria-prima)" },
   "estoque.perdas": { plano: "scale", nome: "Perdas de estoque" },
 };
 

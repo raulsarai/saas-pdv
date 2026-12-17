@@ -1,11 +1,13 @@
 "use client";
 
+import GuardaPlano from "../../components/GuardaPlano";
+
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAgendaTermos } from "../../lib/useAgendaTermos";
 
-export default function AgendaLayout({ children }: { children: ReactNode }) {
+function AgendaLayoutInterno({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const termos = useAgendaTermos();
   const [restrito, setRestrito] = useState<boolean | null>(null);
@@ -72,5 +74,13 @@ export default function AgendaLayout({ children }: { children: ReactNode }) {
 
       {children}
     </div>
+  );
+}
+
+export default function AgendaLayout({ children }: { children: ReactNode }) {
+  return (
+    <GuardaPlano recurso="agenda.modulo">
+      <AgendaLayoutInterno>{children}</AgendaLayoutInterno>
+    </GuardaPlano>
   );
 }

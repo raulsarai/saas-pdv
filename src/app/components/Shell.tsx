@@ -10,6 +10,7 @@ import ImpressaoCupom from "./ImpressaoCupom";
 import { useDados } from "../dados/DadosProvider";
 import GuardaRota from "./GuardaRota";
 import { usePermissoes } from "../lib/usePermissoes";
+import { usePlano } from "../lib/usePlano";
 import FaixaTeste from "./FaixaTeste";
 import BotaoUpgrade from "./BotaoUpgrade";
 
@@ -103,6 +104,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { podeRota } = usePermissoes();
+  const { permite } = usePlano();
   const [menuAberto, setMenuAberto] = useState<string | null>(null);
   const menuRef = useRef<HTMLElement>(null);
 
@@ -300,7 +302,13 @@ export default function Shell({ children }: { children: ReactNode }) {
               <CupomVisual cupom={cupomAberto} config={config} />
             </div>
 
-            <ImpressaoCupom cupom={cupomAberto} config={config} />
+            {permite("pdv.impressao_termica") ? (
+              <ImpressaoCupom cupom={cupomAberto} config={config} />
+            ) : (
+              <p className="mt-3 text-center text-xs text-slate-500">
+                Impressão térmica disponível no plano Pro
+              </p>
+            )}
 
             {avisoCupom ? (
               <p

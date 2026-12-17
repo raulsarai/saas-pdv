@@ -21,10 +21,12 @@ import SelectBusca from "../../components/SelectBusca";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
 import NovoClienteRapido from "../../components/NovoClienteRapido";
 import PedidosCatalogoPdv from "../../components/PedidosCatalogoPdv";
+import { usePlano } from "../../lib/usePlano";
 import DescontoFuncionario from "../../components/DescontoFuncionario";
 import type { MembroEquipe } from "../../components/DescontoFuncionario";
 
 export default function PaginaPdv() {
+  const { permite, carregando: carregandoPlano } = usePlano();
   const [cancelando, setCancelando] = useState<{ id: string; numero: number; total: number } | null>(null);
   const dadosCancelamento = useDados();
 
@@ -128,7 +130,16 @@ export default function PaginaPdv() {
   const [membrosEquipe, setMembrosEquipe] = useState<MembroEquipe[]>([]);
   const [clientesNovos, setClientesNovos] = useState<{ valor: string; rotulo: string }[]>([]);
 
+  const modalidadesPermitidas = modalidadesAtivas.filter(
+    (item) => item.valor !== "atacado" || permite("pdv.atacado"),
+  );
   const modalidade = itemPdv.modalidade;
+
+  useEffect(() => {
+    if (!carregandoPlano && itemPdv.modalidade === "atacado" && !permite("pdv.atacado")) {
+      setItemPdv((atual) => ({ ...atual, modalidade: "varejo" }));
+    }
+  }, [carregandoPlano, itemPdv.modalidade, permite, setItemPdv]);
 
   useEffect(() => {
     if (carrinho.length === 0 && (cortesia || motivoCortesia)) {
@@ -342,6 +353,7 @@ export default function PaginaPdv() {
     <>
       {novoClienteAberto ? (
         <NovoClienteRapido
+          completo={permite("cli.completo")}
           nomesExistentes={opcoesClientes.map((item) => item.valor)}
           aoFechar={() => setNovoClienteAberto(false)}
           aoCriar={(novo) => {
@@ -376,7 +388,7 @@ export default function PaginaPdv() {
           }}
         />
       ) : null}
-      <PedidosCatalogoPdv />
+      {permite("pdv.pedidos_catalogo") ? <PedidosCatalogoPdv /> : null}
       <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0 space-y-4">
           <div className="rounded-3xl bg-white p-5 shadow-sm">
@@ -384,9 +396,9 @@ export default function PaginaPdv() {
               <h2 className="text-lg font-bold text-slate-900">Produtos</h2>
 
               <div className="flex flex-wrap items-center gap-2">
-                {modalidadesAtivas.length > 1 ? (
+                {modalidadesPermitidas.length > 1 ? (
                   <div className="flex rounded-full bg-slate-100 p-1">
-                    {modalidadesAtivas.map((item) => (
+                    {modalidadesPermitidas.map((item) => (
                       <button
                         key={item.valor}
                         type="button"

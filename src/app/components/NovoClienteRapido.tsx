@@ -15,6 +15,7 @@ type NovoCliente = { id: string; nome: string; telefone: string };
 
 type Props = {
   nomesExistentes: string[];
+  completo?: boolean;
   aoCriar: (cliente: NovoCliente) => void;
   aoFechar: () => void;
 };
@@ -36,6 +37,7 @@ const vazio = {
 
 export default function NovoClienteRapido({
   nomesExistentes,
+  completo = true,
   aoCriar,
   aoFechar,
 }: Props) {
@@ -208,7 +210,8 @@ export default function NovoClienteRapido({
             </Campo>
           </div>
 
-          <button
+          {completo ? (
+            <button
             type="button"
             onClick={() => setMaisDados((atual) => !atual)}
             className="text-left text-sm font-semibold text-purple-700 hover:text-purple-800"
@@ -217,8 +220,13 @@ export default function NovoClienteRapido({
               ? "− Ocultar cadastro completo"
               : "+ Preencher cadastro completo (opcional)"}
           </button>
+          ) : (
+            <p className="text-xs text-slate-500">
+              Cadastro completo (documento, endereço e nascimento) disponível no plano Pro.
+            </p>
+          )}
 
-          {maisDados ? (
+          {completo && maisDados ? (
             <div className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo rotulo="CPF ou CNPJ">

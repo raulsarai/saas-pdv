@@ -8,6 +8,10 @@ export const NOME_PLANO: Record<Plano, string> = {
   scale: "Scale",
 };
 
+export const LIMITES = {
+  fotosPorProduto: { essencial: 3, pro: 5, scale: 8 },
+} as const;
+
 export type Recurso =
   | "dash.indicadores"
   | "dash.periodo"
@@ -33,7 +37,40 @@ export type Recurso =
   | "rel.promocoes"
   | "rel.reposicao"
   | "rel.fidelidade"
-  | "rel.comissoes";
+  | "rel.comissoes"
+  | "pdv.varejo"
+  | "pdv.atacado"
+  | "pdv.busca"
+  | "pdv.kits"
+  | "pdv.preco_manual"
+  | "pdv.multi_pagamento"
+  | "pdv.formas_pagamento"
+  | "pdv.desconto"
+  | "pdv.cliente_rapido"
+  | "pdv.exigir_nome"
+  | "pdv.desc_funcionario"
+  | "pdv.cortesia"
+  | "pdv.cashback"
+  | "pdv.promocoes"
+  | "pdv.comissao"
+  | "pdv.cupom_tela"
+  | "pdv.impressao_termica"
+  | "pdv.copiar_cupom"
+  | "pdv.cancelar"
+  | "pdv.reabrir"
+  | "pdv.pedidos_catalogo"
+  | "pdv.modo_caixa"
+  | "cli.completo"
+  | "prod.recorte"
+  | "prod.kits"
+  | "prod.insumos"
+  | "prod.fornecedores"
+  | "prod.importacao"
+  | "prod.atualizacao_massa"
+  | "catalogo.vitrine"
+  | "catalogo.whatsapp"
+  | "catalogo.pedidos"
+  | "catalogo.reserva";
 
 export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "dash.indicadores": { plano: "essencial", nome: "Indicadores do período" },
@@ -61,6 +98,39 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "rel.reposicao": { plano: "pro", nome: "Relatório de reposição" },
   "rel.fidelidade": { plano: "pro", nome: "Fidelidade e cashback" },
   "rel.comissoes": { plano: "scale", nome: "Comissões" },
+  "pdv.varejo": { plano: "essencial", nome: "Venda no varejo" },
+  "pdv.atacado": { plano: "pro", nome: "Venda no atacado" },
+  "pdv.busca": { plano: "essencial", nome: "Busca por nome e SKU" },
+  "pdv.kits": { plano: "pro", nome: "Venda de kits" },
+  "pdv.preco_manual": { plano: "essencial", nome: "Preço manual por item" },
+  "pdv.multi_pagamento": { plano: "pro", nome: "Vários pagamentos na mesma venda" },
+  "pdv.formas_pagamento": { plano: "essencial", nome: "Formas de pagamento configuráveis" },
+  "pdv.desconto": { plano: "essencial", nome: "Desconto na venda" },
+  "pdv.cliente_rapido": { plano: "essencial", nome: "Cadastro rápido de cliente" },
+  "pdv.exigir_nome": { plano: "pro", nome: "Exigir nome do cliente" },
+  "pdv.desc_funcionario": { plano: "pro", nome: "Desconto de funcionário" },
+  "pdv.cortesia": { plano: "pro", nome: "Uso interno / cortesia" },
+  "pdv.cashback": { plano: "pro", nome: "Cashback no PDV" },
+  "pdv.promocoes": { plano: "pro", nome: "Promoções automáticas no PDV" },
+  "pdv.comissao": { plano: "scale", nome: "Comissão do vendedor" },
+  "pdv.cupom_tela": { plano: "essencial", nome: "Cupom na tela" },
+  "pdv.impressao_termica": { plano: "pro", nome: "Impressão térmica do cupom" },
+  "pdv.copiar_cupom": { plano: "essencial", nome: "Copiar cupom para WhatsApp" },
+  "pdv.cancelar": { plano: "essencial", nome: "Cancelar venda" },
+  "pdv.reabrir": { plano: "pro", nome: "Reabrir venda" },
+  "pdv.pedidos_catalogo": { plano: "pro", nome: "Importar pedido do catálogo" },
+  "pdv.modo_caixa": { plano: "essencial", nome: "Modo caixa" },
+  "cli.completo": { plano: "pro", nome: "Cadastro completo de cliente" },
+  "prod.recorte": { plano: "pro", nome: "Editor de recorte de imagem" },
+  "prod.kits": { plano: "pro", nome: "Kits (produto composto)" },
+  "prod.insumos": { plano: "pro", nome: "Ficha técnica com insumos" },
+  "prod.fornecedores": { plano: "pro", nome: "Fornecedores por produto" },
+  "prod.importacao": { plano: "pro", nome: "Importação de produtos por planilha" },
+  "prod.atualizacao_massa": { plano: "pro", nome: "Atualização em massa por planilha" },
+  "catalogo.vitrine": { plano: "essencial", nome: "Catálogo público (vitrine)" },
+  "catalogo.whatsapp": { plano: "pro", nome: "Botão de WhatsApp no catálogo" },
+  "catalogo.pedidos": { plano: "pro", nome: "Pedidos e carrinho no catálogo" },
+  "catalogo.reserva": { plano: "pro", nome: "Reserva de estoque e fila de pedidos" },
 };
 
 export function nivel(plano: Plano) {

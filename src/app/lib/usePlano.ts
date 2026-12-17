@@ -1,36 +1,68 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { supabaseBrowser } from "@/app/lib/supabaseBrowser";
 import { libera, type Plano, type Recurso } from "@/app/lib/planos";
+
+type Status = "trialing" | "active" | "past_due" | "canceled" | "exempt";
+
+type Resposta = {
+  assinatura?: {
+    plano?: { id?: string };
+    status?: Status;
+    trialFim?: string | null;
+    periodoFim?: string | null;
+  };
+};
 
 type Estado = { plano: Plano; contratado: Plano; trial: boolean; trialFim: string | null };
 
-let cache: Estado | null = null;
+const VALIDOS: Plano[] = ["essencial", "pro", "scale"];
+const VALIDADE_MS = 60_000;
+
+let cache: { estado: Estado; em: number } | null = null;
 let emAndamento: Promise<Estado> | null = null;
 
+function comoPlano(valor: unknown): Plano {
+  return VALIDOS.includes(valor as Plano) ? (valor as Plano) : "essencial";
+}
+
+export function calcularEstado(dados: Resposta): Estado {
+  const a = dados.assinatura;
+  const contratado = comoPlano(a?.plano?.id);
+  const agora = Date.now();
+  const trialAtivo =
+    a?.status === "trialing" && a.trialFim ? new Date(a.trialFim).getTime() > agora : false;
+  const cancelamentoVigente =
+    a?.status === "canceled" && a.periodoFim ? new Date(a.periodoFim).getTime() > agora : false;
+
+  let plano: Plano = "essencial";
+
+  if (a?.status === "active" || a?.status === "exempt" || a?.status === "past_due") {
+    plano = contratado;
+  } else if (trialAtivo) {
+    plano = "pro";
+  } else if (cancelamentoVigente) {
+    plano = contratado;
+  }
+
+  return { plano, contratado, trial: trialAtivo, trialFim: a?.trialFim ?? null };
+}
+
 async function buscar(): Promise<Estado> {
-  const { data, error } = await supabaseBrowser.rpc("meu_plano");
+  const resposta = await fetch("/api/v1/billing", { cache: "no-store" });
 
-  if (error) throw new Error(error.message);
+  if (!resposta.ok) throw new Error("Falha ao carregar o plano");
 
-  const corpo = (data ?? {}) as Partial<Estado>;
-
-  return {
-    plano: (corpo.plano as Plano) ?? "essencial",
-    contratado: (corpo.contratado as Plano) ?? "essencial",
-    trial: Boolean(corpo.trial),
-    trialFim: corpo.trialFim ?? null,
-  };
+  return calcularEstado((await resposta.json()) as Resposta);
 }
 
 async function carregar(): Promise<Estado> {
-  if (cache) return cache;
+  if (cache && Date.now() - cache.em < VALIDADE_MS) return cache.estado;
 
   if (!emAndamento) {
     emAndamento = buscar()
       .then((estado) => {
-        cache = estado;
+        cache = { estado, em: Date.now() };
         return estado;
       })
       .finally(() => {
@@ -42,7 +74,7 @@ async function carregar(): Promise<Estado> {
 }
 
 export function usePlano() {
-  const [estado, setEstado] = useState<Estado | null>(cache);
+  const [estado, setEstado] = useState<Estado | null>(cache?.estado ?? null);
   const [erro, setErro] = useState("");
 
   useEffect(() => {

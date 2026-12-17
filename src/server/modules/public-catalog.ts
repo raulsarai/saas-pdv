@@ -5,6 +5,46 @@ import { ApiError } from '@/server/http/api-error';
 import { adminClient } from '@/server/supabase-admin';
 import { converterImagens } from '@/server/modules/images';
 
+type Plano = 'essencial' | 'pro' | 'scale';
+const ORDEM: Plano[] = ['essencial', 'pro', 'scale'];
+
+async function planoDoCatalogo(admin: ReturnType<typeof adminClient>, tenantId: string): Promise<Plano> {
+  if (!admin) return 'essencial';
+
+  const { data } = await admin
+    .from('subscriptions')
+    .select('plan_id, status, trial_ends_at, current_period_end')
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  const assinatura = data as
+    | { plan_id: string | null; status: string | null; trial_ends_at: string | null; current_period_end: string | null }
+    | null;
+
+  if (!assinatura) return 'essencial';
+
+  const agora = Date.now();
+  const plano = (assinatura.plan_id ?? 'essencial') as Plano;
+  const valido = ORDEM.includes(plano) ? plano : 'essencial';
+  const emDia =
+    assinatura.status === 'active' ||
+    assinatura.status === 'exempt' ||
+    assinatura.status === 'past_due' ||
+    (assinatura.status === 'canceled' &&
+      Boolean(assinatura.current_period_end) &&
+      new Date(assinatura.current_period_end as string).getTime() > agora);
+
+  if (emDia) return valido;
+
+  if (assinatura.status === 'trialing') {
+    const fim = assinatura.trial_ends_at ? new Date(assinatura.trial_ends_at).getTime() : 0;
+
+    if (fim > agora) return 'pro';
+  }
+
+  return 'essencial';
+}
+
 const cor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const texto = (max: number) => z.string().trim().max(max);
 
@@ -333,6 +373,9 @@ export async function dadosCatalogoPublico(slug: string) {
   const linha = cfg as unknown as Linha & { tenant_id: string; tenant: { name: string; logo_url: string | null } | null };
   const config = deLinha(linha);
   const tenantId = linha.tenant_id;
+  const plano = await planoDoCatalogo(admin, tenantId);
+  const podeWhatsapp = plano !== 'essencial';
+  const podePedidos = plano !== 'essencial';
 
   let consulta = admin
     .from('products')
@@ -440,12 +483,12 @@ export async function dadosCatalogoPublico(slug: string) {
       mostrarImagens: config.showImages,
       mostrarPrecos: config.showPrices,
       mostrarEstoque: config.stockDisplay !== 'hidden',
-      whatsapp: config.whatsappEnabled ? apenasDigitos(config.whatsapp) : '',
+      whatsapp: podeWhatsapp && config.whatsappEnabled ? apenasDigitos(config.whatsapp) : '',
       mensagemWhatsapp: config.whatsappMessage,
       pausado: config.paused,
       mensagemPausa: config.pausedMessage,
       comoComprar: config.howToBuy,
-      pedidosAtivos: config.ordersEnabled && !config.paused,
+      pedidosAtivos: podePedidos && config.ordersEnabled && !config.paused,
       mostrarVariacoes: config.showVariants,
       zapPreco: config.whatsappIncludePrice,
       zapOpcoes: config.whatsappIncludeOptions,

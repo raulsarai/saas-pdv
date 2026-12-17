@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { brl, classeInput } from "../../lib/dominio";
+import GuardaPlano from "../../components/GuardaPlano";
 
 type Status = "new" | "confirmed" | "ready" | "billed" | "canceled";
 
@@ -176,6 +177,7 @@ export default function PedidosDoCatalogo() {
   }
 
   return (
+    <GuardaPlano recurso="catalogo.pedidos">
     <section className="space-y-5 text-slate-900">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -393,5 +395,6 @@ export default function PedidosDoCatalogo() {
         </ul>
       )}
     </section>
+    </GuardaPlano>
   );
 }

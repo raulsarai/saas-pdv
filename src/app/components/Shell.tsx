@@ -10,6 +10,8 @@ import ImpressaoCupom from "./ImpressaoCupom";
 import { useDados } from "../dados/DadosProvider";
 import GuardaRota from "./GuardaRota";
 import { usePermissoes } from "../lib/usePermissoes";
+import FaixaTeste from "./FaixaTeste";
+import BotaoUpgrade from "./BotaoUpgrade";
 
 const grupos = [
   {
@@ -56,6 +58,7 @@ const grupos = [
       { href: "/configuracoes/catalogo", label: "Catálogo online" },
       { href: "/reposicao", label: "Reposição" },
       { href: "/configuracoes/pagamentos", label: "Pagamentos" },
+      { href: "/configuracoes/assinatura", label: "Assinatura" },
     ],
   },
 ];
@@ -273,10 +276,13 @@ export default function Shell({ children }: { children: ReactNode }) {
                     </div>
                   );
                 })}
+              <BotaoUpgrade />
               </nav>
             </div>
           </header>
         ) : null}
+
+        {!modoCaixa ? <FaixaTeste /> : null}
 
         {erroArmazenamento ? (
           <p className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">

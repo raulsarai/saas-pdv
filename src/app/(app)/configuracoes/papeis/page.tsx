@@ -397,7 +397,7 @@ export default function PapeisPage() {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="block text-sm font-medium text-slate-700">Papel base no banco</label>
+                <label className="block text-sm font-medium text-slate-700">Classificação do papel</label>
                 <select
                   value={base}
                   onChange={(e) => setBase(e.target.value)}
@@ -448,8 +448,9 @@ export default function PapeisPage() {
             ) : null}
 
             <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-              O papel base define o que o banco permite. As permissões abaixo controlam menu e telas.
-              Um cargo com base Gerente nunca terá menos poder no banco do que o papel Gerente.
+              Estas permissões controlam o que a pessoa vê no menu e nas telas. O poder real no banco
+              vem do papel base de cada pessoa, definido em Equipe. Somente o dono cria papéis com
+              classificação Proprietário, e ninguém concede um acesso que não possui.
             </p>
           </div>
 

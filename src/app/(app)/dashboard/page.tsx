@@ -8,6 +8,7 @@ import { Miniatura, Card, BarraLista } from "../../components/ui";
 import { useDados } from "../../dados/DadosProvider";
 import PainelPromocoes from "../../components/PainelPromocoes";
 import EstoqueMinimo from "../../components/EstoqueMinimo";
+import PlanosTeste from "../../components/PlanosTeste";
 
 export default function PaginaDashboard() {
   const {
@@ -23,6 +24,8 @@ export default function PaginaDashboard() {
 
   return (
       <section className="space-y-6">
+        <PlanosTeste />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-slate-900">

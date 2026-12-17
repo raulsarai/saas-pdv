@@ -248,7 +248,7 @@ export default function EquipePage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Equipe</h1>
         <p className="text-sm text-slate-500">
-          O papel base define o poder no banco. O papel personalizado define o que a pessoa vê no sistema.
+          O papel base define o que a pessoa pode fazer no sistema. O papel personalizado define o que ela vê no menu e nas telas.
         </p>
       </div>
 
@@ -354,11 +354,11 @@ export default function EquipePage() {
       <form onSubmit={convidar} className="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="font-semibold text-slate-900">Adicionar pessoa</h2>
         <p className="text-sm text-slate-500">
-          A pessoa precisa já ter uma conta criada com este e-mail.
+          Se a pessoa ainda não tiver conta, você poderá criá-la e enviar um convite por e-mail.
         </p>
 
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-slate-700">E-mail</label>
+        <div className="flex flex-col gap-1">
+          <label className="block text-sm font-medium text-slate-700">E-mail</label>
           <input
             type="email"
             required
@@ -366,18 +366,18 @@ export default function EquipePage() {
             value={email}
             onChange={(evento) => setEmail(evento.target.value)}
             disabled={enviando}
-            className={`${classeInput} w-full`}
+            className={`${classeInput} block w-full`}
           />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="text-sm font-medium text-slate-700">Papel base</label>
+          <div className="flex flex-col gap-1">
+            <label className="block text-sm font-medium text-slate-700">Papel base</label>
             <select
               value={papel}
               onChange={(evento) => setPapel(evento.target.value as Papel)}
               disabled={enviando}
-              className={`${classeInput} w-full`}
+              className={`${classeInput} block w-full`}
             >
               {(Object.keys(nomes) as Papel[]).map((valor) => (
                 <option key={valor} value={valor}>
@@ -387,13 +387,13 @@ export default function EquipePage() {
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-sm font-medium text-slate-700">Papel personalizado</label>
+          <div className="flex flex-col gap-1">
+            <label className="block text-sm font-medium text-slate-700">Papel personalizado</label>
             <select
               value={papelNovo}
               onChange={(evento) => setPapelNovo(evento.target.value)}
               disabled={enviando}
-              className={`${classeInput} w-full`}
+              className={`${classeInput} block w-full`}
             >
               <option value="">Definir depois</option>
               {papeis.map((item) => (

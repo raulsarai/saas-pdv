@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ipDaRequisicao, limitar } from '@/server/modules/public-rate-limit';
 import { criarPedidoPublico, pedidoPublicoSchema, PedidoErro } from '@/server/modules/catalog-orders';
+import { recursoLiberadoPorSlug } from '@/server/modules/plan-guard';
 
 export async function POST(req: Request, contexto: { params: Promise<{ slug: string }> }) {
   if (!limitar(`pedido:${ipDaRequisicao(req)}`, 5, 60_000)) {
@@ -17,6 +18,10 @@ export async function POST(req: Request, contexto: { params: Promise<{ slug: str
 
   if (parsed.data.website) {
     return NextResponse.json({ message: 'Não foi possível enviar o pedido. Recarregue a página e tente novamente.' }, { status: 400 });
+  }
+
+  if (!(await recursoLiberadoPorSlug(slug, 'catalogo.pedidos'))) {
+    return NextResponse.json({ message: 'Este catálogo não está recebendo pedidos no momento.' }, { status: 403 });
   }
 
   try {

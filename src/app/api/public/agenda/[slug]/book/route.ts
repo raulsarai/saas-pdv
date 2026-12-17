@@ -1,5 +1,6 @@
 import { reservaSchema, reservarPublico } from '@/server/modules/public-agenda';
 import { ipDaRequisicao, limitar } from '@/server/modules/public-rate-limit';
+import { recursoLiberadoPorSlug } from '@/server/modules/plan-guard';
 
 
 export async function POST(req: Request, contexto: { params: Promise<{ slug: string }> }) {
@@ -19,6 +20,10 @@ export async function POST(req: Request, contexto: { params: Promise<{ slug: str
 
   if (analisado.data.website) {
     return Response.json({ message: 'Não foi possível concluir.' }, { status: 400 });
+  }
+
+  if (!(await recursoLiberadoPorSlug(slug, 'agenda.modulo'))) {
+    return Response.json({ message: 'Agendamento indisponível no momento.' }, { status: 403 });
   }
 
   try {

@@ -13,6 +13,8 @@ import { usePermissoes } from "../lib/usePermissoes";
 import { usePlano } from "../lib/usePlano";
 import FaixaTeste from "./FaixaTeste";
 import BotaoUpgrade from "./BotaoUpgrade";
+import EtiquetaPlano from "./EtiquetaPlano";
+import { rotuloBloqueio, type Recurso } from "../lib/planos";
 
 const grupos = [
   {
@@ -68,6 +70,26 @@ const todosHrefs = grupos.flatMap((grupo) =>
   grupo.itens.map((item) => item.href),
 );
 
+const RECURSO_DA_ROTA: Record<string, Recurso> = {
+  "/clientes/inativos": "cli.inativos",
+  "/fidelidade": "cli.fidelidade",
+  "/comissoes": "comissoes.modulo",
+  "/pedidos-catalogo": "catalogo.pedidos",
+  "/agenda/servicos": "agenda.modulo",
+  "/agenda/profissionais": "agenda.modulo",
+  "/agenda/configuracoes": "agenda.modulo",
+  "/insumos": "estoque.insumos",
+  "/fornecedores": "estoque.fornecedores",
+  "/compras": "estoque.compras",
+  "/perdas": "estoque.perdas",
+  "/promocoes": "estoque.promocoes",
+  "/reposicao": "estoque.reposicao",
+  "/configuracoes/papeis": "equipe.papeis",
+  "/configuracoes/auditoria": "equipe.auditoria",
+  "/configuracoes/whatsapp": "integ.whatsapp",
+  "/configuracoes/pagamentos": "integ.pagamentos",
+};
+
 function itemAtivo(pathname: string, href: string) {
   const corresponde = (alvo: string) =>
     pathname === alvo || pathname.startsWith(alvo + "/");
@@ -104,7 +126,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { podeRota } = usePermissoes();
-  const { permite } = usePlano();
+  const { permite, carregando: carregandoPlano } = usePlano();
   const [menuAberto, setMenuAberto] = useState<string | null>(null);
   const menuRef = useRef<HTMLElement>(null);
 
@@ -260,8 +282,28 @@ export default function Shell({ children }: { children: ReactNode }) {
 
                       {aberto ? (
                         <div className="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-xl">
-                          {itens.map((item) => (
-                            <Link
+                          {itens.map((item) => {
+                            const recurso = RECURSO_DA_ROTA[item.href];
+                            const bloqueado =
+                              Boolean(recurso) && !carregandoPlano && !permite(recurso);
+
+                            if (bloqueado) {
+                              return (
+                                <span
+                                  key={item.href}
+                                  role="link"
+                                  aria-disabled="true"
+                                  title={rotuloBloqueio(recurso)}
+                                  className="flex cursor-not-allowed items-center justify-between gap-2 px-4 py-2 text-sm font-semibold text-slate-400"
+                                >
+                                  {item.label}
+                                  <EtiquetaPlano recurso={recurso} />
+                                </span>
+                              );
+                            }
+
+                            return (
+                              <Link
                               key={item.href}
                               href={item.href}
                               className={`block px-4 py-2 text-sm font-semibold ${
@@ -272,7 +314,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                             >
                               {item.label}
                             </Link>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : null}
                     </div>

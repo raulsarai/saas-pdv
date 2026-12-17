@@ -78,6 +78,12 @@ export type Recurso =
   | "catalogo.whatsapp"
   | "catalogo.pedidos"
   | "catalogo.reserva"
+  | "equipe.auditoria"
+  | "equipe.papeis"
+  | "integ.google_agenda"
+  | "integ.pagamentos"
+  | "integ.whatsapp"
+  | "caixa.por_forma"
   | "agenda.modulo"
   | "comissoes.modulo"
   | "estoque.reposicao"
@@ -153,6 +159,12 @@ export const RECURSOS: Record<Recurso, { plano: Plano; nome: string }> = {
   "catalogo.whatsapp": { plano: "pro", nome: "Botão de WhatsApp no catálogo" },
   "catalogo.pedidos": { plano: "pro", nome: "Pedidos e carrinho no catálogo" },
   "catalogo.reserva": { plano: "pro", nome: "Reserva de estoque e fila de pedidos" },
+  "equipe.auditoria": { plano: "pro", nome: "Auditoria" },
+  "equipe.papeis": { plano: "scale", nome: "Papéis e permissões personalizados" },
+  "integ.google_agenda": { plano: "scale", nome: "Google Agenda" },
+  "integ.pagamentos": { plano: "scale", nome: "Pagamentos online" },
+  "integ.whatsapp": { plano: "scale", nome: "WhatsApp (notificações)" },
+  "caixa.por_forma": { plano: "pro", nome: "Fechamento conferindo cada forma de pagamento" },
   "agenda.modulo": { plano: "scale", nome: "Agenda e serviços" },
   "comissoes.modulo": { plano: "scale", nome: "Comissões" },
   "estoque.reposicao": { plano: "pro", nome: "Sugestão de reposição" },

@@ -5,6 +5,8 @@ import BotoesExportar from "../../components/BotoesExportar";
 import type { DadosExportacao } from "../../lib/exportar";
 import { classeInput } from "../../lib/dominio";
 import { confirmar } from "../../lib/dialogo";
+import EtiquetaPlano from "../../components/EtiquetaPlano";
+import { usePlano } from "../../lib/usePlano";
 
 type Forma = {
   chave: string;
@@ -95,6 +97,8 @@ function textoDiferenca(valor: number) {
 }
 
 export default function CaixaPage() {
+  const { permite } = usePlano();
+  const porForma = permite("caixa.por_forma");
   const [dados, setDados] = useState<Caixa | null>(null);
   const [versao, setVersao] = useState(0);
   const [valor, setValor] = useState("");
@@ -516,6 +520,7 @@ export default function CaixaPage() {
                 <tr key={forma.chave} className="border-b border-slate-100 text-slate-700">
                   <td className="py-3 pr-3 font-medium text-slate-900">
                     {forma.rotulo}
+                    {forma.chave !== "dinheiro" ? <EtiquetaPlano recurso="caixa.por_forma" className="ml-2 align-middle" /> : null}
                     {forma.chave === "dinheiro" ? (
                       <span className="block text-xs font-normal text-slate-500">
                         fundo + suprimentos − sangrias + vendas
@@ -532,10 +537,11 @@ export default function CaixaPage() {
                         value={textoContado(forma)}
                         placeholder="0,00"
                         aria-label={"Valor contado em " + forma.rotulo}
+                        disabled={forma.chave !== "dinheiro" && !porForma}
                         onChange={(evento) => setContagens((atual) => ({ ...atual, [forma.chave]: evento.target.value }))}
                         className={
                           classeInput +
-                          " text-right " +
+                          " text-right disabled:cursor-not-allowed disabled:opacity-60 " +
                           (contadoDe(forma) === null ? "border-amber-400 ring-2 ring-amber-200" : "")
                         }
                       />

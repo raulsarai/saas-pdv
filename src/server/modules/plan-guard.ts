@@ -200,3 +200,22 @@ export async function validarLimitesProdutos(tenantId: string, produtos: Produto
     }
   }
 }
+
+// Essencial enxerga os últimos 12 meses de relatórios.
+export async function exigirHistorico(tenantId: string, de: string) {
+  const plano = await planoDoTenant(tenantId);
+
+  if (plano !== 'essencial') return;
+
+  const inicio = Date.parse(de);
+
+  if (Number.isNaN(inicio)) return;
+
+  const limite = new Date();
+
+  limite.setMonth(limite.getMonth() - 12);
+
+  if (inicio < limite.getTime()) {
+    throw new ApiError(403, 'HISTORY_LIMIT', 'Seu plano mostra relatórios dos últimos 12 meses.');
+  }
+}

@@ -404,7 +404,7 @@ export async function dadosCatalogoPublico(slug: string) {
   let itens: (ItemCatalogo & { criadoEm: string })[] = ((produtos.data ?? []) as unknown as ProdutoLinha[]).map((produto) => {
     const variacoes = [...(produto.product_variants ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const estoque = variacoes.reduce((soma, item) => soma + Math.max(0, Number(item.stock_quantity) - (reservas.get(item.id) ?? 0)), 0);
-    const preco = Number(config.priceMode === 'wholesale' ? produto.wholesale_price : produto.retail_price);
+    const preco = Number(config.priceMode === 'wholesale' && plano !== 'essencial' ? produto.wholesale_price : produto.retail_price);
 
     const situacao: SituacaoItem = !produto.active
       ? 'inativo'

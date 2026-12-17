@@ -65,6 +65,7 @@ function gerarSlug(texto: string) {
 
 export default function ConfiguracoesCatalogo() {
   const { permite } = usePlano();
+  const atacadoLiberado = permite("pdv.atacado");
   const pedidosLiberado = permite("catalogo.pedidos");
   const whatsappLiberado = permite("catalogo.whatsapp");
   const [form, setForm] = useState<Configuracao | null>(null);
@@ -386,13 +387,15 @@ export default function ConfiguracoesCatalogo() {
           {marcar("showPrices", "Preços")}
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className={rotuloCampo}>
+          {atacadoLiberado ? (
+            <label className={rotuloCampo}>
             Preço exibido
             <select value={dados.priceMode} onChange={(evento) => alterar("priceMode", evento.target.value as Configuracao["priceMode"])} className={classeInput} disabled={!dados.showPrices}>
               <option value="retail">Varejo</option>
               <option value="wholesale">Atacado</option>
             </select>
           </label>
+          ) : null}
           <label className={rotuloCampo}>
             Disponibilidade
             <select value={dados.stockDisplay} onChange={(evento) => alterar("stockDisplay", evento.target.value as Configuracao["stockDisplay"])} className={classeInput}>

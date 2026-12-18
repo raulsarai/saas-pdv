@@ -14,7 +14,7 @@ type PagamentoAsaas = {
   clientPaymentDate?: string | null;
 };
 
-type EventoAsaas = {
+export type EventoAsaas = {
   id: string;
   event: string;
   payment?: PagamentoAsaas;
@@ -86,20 +86,43 @@ type LinhaAssinatura = {
 
 const COLUNAS = 'tenant_id, plan_id, pending_plan_id, cycle, payment_method, status';
 
-export async function processarEvento(evento: EventoAsaas) {
+// Guarda o motivo da falha para aparecer no painel e permitir novo processamento.
+export async function registrarFalhaEvento(id: string, mensagem: string) {
   const db = admin();
 
-  const { data: novo, error: eventoError } = await db.rpc('registrar_evento_billing', {
-    p_id: evento.id,
-    p_event: evento.event,
-    p_payload: evento,
-  });
+  const { data } = await db.from('billing_events').select('tentativas').eq('id', id).maybeSingle();
+  const tentativas = Number((data as { tentativas: number | null } | null)?.tentativas ?? 0) + 1;
 
-  if (eventoError) throw new Error('Falha ao registrar evento: ' + eventoError.message);
-  if (novo === false) return { duplicado: true };
+  await db
+    .from('billing_events')
+    .update({ erro: mensagem.slice(0, 500), erro_em: new Date().toISOString(), tentativas })
+    .eq('id', id);
+}
 
-  const concluir = async () => {
-    await db.from('billing_events').update({ processado_em: new Date().toISOString() }).eq('id', evento.id);
+export async function processarEvento(evento: EventoAsaas, opcoes: { reprocessar?: boolean } = {}) {
+  const db = admin();
+
+  if (!opcoes.reprocessar) {
+    const { data: novo, error: eventoError } = await db.rpc('registrar_evento_billing', {
+      p_id: evento.id,
+      p_event: evento.event,
+      p_payload: evento,
+    });
+
+    if (eventoError) throw new Error('Falha ao registrar evento: ' + eventoError.message);
+    if (novo === false) return { duplicado: true };
+  }
+
+  // "ignorado" guarda o motivo, mas o evento conta como tratado.
+  const concluir = async (ignorado?: string) => {
+    await db
+      .from('billing_events')
+      .update({
+        processado_em: new Date().toISOString(),
+        erro: ignorado ?? null,
+        erro_em: ignorado ? new Date().toISOString() : null,
+      })
+      .eq('id', evento.id);
   };
 
   const assinaturaAsaas = evento.subscription?.id ?? evento.payment?.subscription ?? null;
@@ -126,7 +149,7 @@ export async function processarEvento(evento: EventoAsaas) {
   }
 
   if (!assinatura) {
-    await concluir();
+    await concluir('Nenhuma loja encontrada para este evento');
     return { ignorado: true };
   }
 

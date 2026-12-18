@@ -25,6 +25,9 @@ async function processar(req: Request) {
     p_url: process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? new URL(req.url).origin,
   });
 
+  const snapshot = await admin.rpc('billing_snapshot_metricas');
+  await admin.rpc('leads_limpar_eventos');
+
   let descontos: { encerrados: number; falhas: string[] } = { encerrados: 0, falhas: [] };
   let erroDescontos: string | null = null;
 
@@ -35,12 +38,25 @@ async function processar(req: Request) {
   }
 
   return Response.json({
-    ok: !trials.error && !periodos.error && !lembretes.error && !erroDescontos && descontos.falhas.length === 0,
+    ok:
+      !trials.error &&
+      !periodos.error &&
+      !lembretes.error &&
+      !snapshot.error &&
+      !erroDescontos &&
+      descontos.falhas.length === 0,
     descontosEncerrados: descontos.encerrados,
     trialsExpirados: trials.data ?? 0,
     periodosExpirados: periodos.data ?? 0,
     lembretesEnfileirados: lembretes.data ?? 0,
-    erros: [trials.error?.message, periodos.error?.message, lembretes.error?.message, erroDescontos, ...descontos.falhas].filter(Boolean),
+    erros: [
+      trials.error?.message,
+      periodos.error?.message,
+      lembretes.error?.message,
+      snapshot.error?.message,
+      erroDescontos,
+      ...descontos.falhas,
+    ].filter(Boolean),
   });
 }
 

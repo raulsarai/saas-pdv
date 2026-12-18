@@ -1,0 +1,140 @@
+/* Tema escuro neutro do painel administrativo (sem cor de marca).
+   Aplicado em todas as telas dentro de /admin pelo layout. */
+
+html:has(.admin-escuro) {
+  color-scheme: dark;
+  background-color: #0a0a0b;
+}
+
+.admin-escuro {
+  color-scheme: dark;
+  background-color: #0a0a0b;
+  color: #e4e4e7;
+}
+
+/* Superfícies */
+.admin-escuro .bg-white { background-color: #141416 !important; }
+.admin-escuro .bg-slate-100 { background-color: #0a0a0b !important; }
+.admin-escuro .bg-slate-50 { background-color: #1b1b1f !important; }
+.admin-escuro .bg-slate-200 { background-color: #27272a !important; }
+.admin-escuro .hover\:bg-slate-50:hover { background-color: #202024 !important; }
+.admin-escuro .hover\:bg-slate-200:hover { background-color: #323237 !important; }
+.admin-escuro .bg-slate-900\/50 { background-color: rgba(0, 0, 0, 0.7) !important; }
+
+/* Textos */
+.admin-escuro .text-slate-900 { color: #fafafa !important; }
+.admin-escuro .text-slate-800 { color: #e4e4e7 !important; }
+.admin-escuro .text-slate-700 { color: #d4d4d8 !important; }
+.admin-escuro .text-slate-600 { color: #a1a1aa !important; }
+.admin-escuro .text-slate-500 { color: #8b8b94 !important; }
+.admin-escuro .text-slate-400 { color: #71717a !important; }
+.admin-escuro .text-slate-300 { color: #52525b !important; }
+
+/* Bordas */
+.admin-escuro .border-slate-100 { border-color: #232327 !important; }
+.admin-escuro .border-slate-200 { border-color: #2a2a2f !important; }
+.admin-escuro .border-slate-300 { border-color: #3f3f46 !important; }
+.admin-escuro .border-rose-200 { border-color: #7f1d1d !important; }
+.admin-escuro .ring-slate-200 { --tw-ring-color: #2a2a2f !important; }
+
+/* Cabeçalho: sem degradê, só uma superfície com borda */
+.admin-escuro .bg-gradient-to-r {
+  background-image: none !important;
+  background-color: #141416 !important;
+  box-shadow: 0 0 0 1px #2a2a2f !important;
+}
+
+/* Cor de destaque neutra no lugar do roxo */
+.admin-escuro .bg-purple-600,
+.admin-escuro .bg-purple-500 {
+  background-color: #e4e4e7 !important;
+  color: #0a0a0b !important;
+}
+
+.admin-escuro .hover\:bg-purple-700:hover { background-color: #ffffff !important; }
+
+.admin-escuro .bg-purple-600:disabled,
+.admin-escuro .bg-purple-500:disabled {
+  background-color: #27272a !important;
+  color: #71717a !important;
+}
+
+.admin-escuro .bg-purple-50 { background-color: #1f1f23 !important; }
+.admin-escuro .hover\:bg-purple-50:hover { background-color: #2a2a2f !important; }
+.admin-escuro .text-purple-700,
+.admin-escuro .text-purple-800 { color: #e4e4e7 !important; }
+
+.admin-escuro input[type="checkbox"],
+.admin-escuro input[type="radio"] { accent-color: #a1a1aa; }
+
+.admin-escuro svg path[stroke="#9333ea"] { stroke: #d4d4d8 !important; }
+
+.admin-escuro button:disabled { cursor: not-allowed; }
+
+/* Formulários */
+.admin-escuro input,
+.admin-escuro select,
+.admin-escuro textarea {
+  background-color: #101012 !important;
+  color: #e4e4e7 !important;
+  border-color: #2f2f35 !important;
+}
+
+.admin-escuro input::placeholder,
+.admin-escuro textarea::placeholder { color: #6b6b73 !important; }
+
+.admin-escuro input:focus,
+.admin-escuro select:focus,
+.admin-escuro textarea:focus {
+  outline: 2px solid #71717a;
+  outline-offset: -1px;
+  border-color: #71717a !important;
+}
+
+.admin-escuro select option {
+  background-color: #101012;
+  color: #e4e4e7;
+}
+
+/* Selos e mensagens (cores com significado: aviso, ok, erro, informação) */
+.admin-escuro .bg-amber-50,
+.admin-escuro .bg-amber-100 { background-color: rgba(245, 158, 11, 0.14) !important; }
+.admin-escuro .text-amber-700,
+.admin-escuro .text-amber-800,
+.admin-escuro .text-amber-900 { color: #fcd34d !important; }
+.admin-escuro .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.22) !important; }
+
+.admin-escuro .bg-emerald-50,
+.admin-escuro .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.14) !important; }
+.admin-escuro .text-emerald-600,
+.admin-escuro .text-emerald-700,
+.admin-escuro .text-emerald-800 { color: #6ee7b7 !important; }
+.admin-escuro .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.22) !important; }
+
+.admin-escuro .bg-rose-50,
+.admin-escuro .bg-rose-100 { background-color: rgba(244, 63, 94, 0.14) !important; }
+.admin-escuro .text-rose-700,
+.admin-escuro .text-rose-800 { color: #fda4af !important; }
+.admin-escuro .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.22) !important; }
+
+.admin-escuro .bg-sky-100 { background-color: rgba(14, 165, 233, 0.16) !important; }
+.admin-escuro .text-sky-700,
+.admin-escuro .text-sky-800 { color: #7dd3fc !important; }
+.admin-escuro .hover\:bg-sky-50:hover { background-color: rgba(14, 165, 233, 0.22) !important; }
+
+/* Tabelas */
+.admin-escuro table { color: #d4d4d8; }
+.admin-escuro thead tr { border-color: #2a2a2f !important; }
+.admin-escuro tbody tr:hover { background-color: #1b1b1f; }
+.admin-escuro code { color: #d4d4d8; }
+
+/* Cartões e modais */
+.admin-escuro .shadow-sm,
+.admin-escuro .shadow-md { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.admin-escuro .shadow-xl { box-shadow: 0 24px 48px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+
+/* Barra de rolagem */
+.admin-escuro ::-webkit-scrollbar { width: 10px; height: 10px; }
+.admin-escuro ::-webkit-scrollbar-track { background: #0a0a0b; }
+.admin-escuro ::-webkit-scrollbar-thumb { background: #2f2f35; border-radius: 999px; }
+.admin-escuro ::-webkit-scrollbar-thumb:hover { background: #45454d; }

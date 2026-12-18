@@ -80,6 +80,7 @@ type Dados = {
   }[];
   acoes: { acao: string; quando: string; admin: string | null; detalhes: Record<string, unknown> }[];
   notas: { id: string; autor: string | null; texto: string; criada_em: string }[];
+  flags: { chave: string; nome: string; descricao: string | null; ativa: boolean }[];
   limites: { produtos: number | null; clientes: number | null; fotosPorProduto: number; operadores: number | null };
 };
 
@@ -197,6 +198,12 @@ export default function RaioX({ tenantId }: { tenantId: string }) {
   const [nota, setNota] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erroNota, setErroNota] = useState("");
+  const [suporteAberto, setSuporteAberto] = useState(false);
+  const [motivoSuporte, setMotivoSuporte] = useState("");
+  const [erroSuporte, setErroSuporte] = useState("");
+  const [iniciando, setIniciando] = useState(false);
+  const [flagOcupada, setFlagOcupada] = useState<string | null>(null);
+  const [erroFlag, setErroFlag] = useState("");
 
   const carregar = useCallback(async () => {
     const resposta = await fetch("/api/v1/admin/lojas/" + tenantId, { cache: "no-store" }).catch(() => null);
@@ -238,6 +245,55 @@ export default function RaioX({ tenantId }: { tenantId: string }) {
       setErroNota(falha instanceof Error ? falha.message : "Falha ao salvar.");
     } finally {
       setSalvando(false);
+    }
+  }
+
+  async function iniciarSuporte() {
+    setErroSuporte("");
+    setIniciando(true);
+
+    try {
+      const resposta = await fetch("/api/v1/admin/suporte/iniciar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tenantId, motivo: motivoSuporte }),
+      });
+
+      const corpo = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) throw new Error(corpo?.message ?? "Não foi possível iniciar.");
+
+      const ate = new Date(corpo.ate as string);
+      const valor = encodeURIComponent(ate.toISOString() + "|" + (corpo.loja ?? ""));
+
+      document.cookie = "suporte=" + valor + "; path=/; expires=" + ate.toUTCString() + "; SameSite=Lax";
+      window.location.assign("/dashboard");
+    } catch (falha) {
+      setErroSuporte(falha instanceof Error ? falha.message : "Falha ao iniciar.");
+      setIniciando(false);
+    }
+  }
+
+  async function alternarFlag(chave: string, ativa: boolean) {
+    setErroFlag("");
+    setFlagOcupada(chave);
+
+    try {
+      const resposta = await fetch("/api/v1/admin/lojas/" + tenantId + "/flags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chave, ativa }),
+      });
+
+      const corpo = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) throw new Error(corpo?.message ?? "Não foi possível alterar.");
+
+      await carregar();
+    } catch (falha) {
+      setErroFlag(falha instanceof Error ? falha.message : "Falha ao alterar.");
+    } finally {
+      setFlagOcupada(null);
     }
   }
 
@@ -292,6 +348,25 @@ export default function RaioX({ tenantId }: { tenantId: string }) {
                   className="rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-600"
                 >
                   WhatsApp
+                </a>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setMotivoSuporte("");
+                  setErroSuporte("");
+                  setSuporteAberto(true);
+                }}
+                className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-purple-700 hover:bg-purple-50"
+              >
+                Entrar como cliente
+              </button>
+              {dados.papel === "admin" ? (
+                <a
+                  href={"/api/v1/admin/lojas/" + tenantId + "/exportar"}
+                  className="rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold text-white hover:bg-white/25"
+                >
+                  Exportar dados
                 </a>
               ) : null}
             </div>
@@ -400,6 +475,40 @@ export default function RaioX({ tenantId }: { tenantId: string }) {
             </div>
           </div>
         </Cartao>
+
+        {dados.flags.length > 0 ? (
+          <Cartao titulo="Recursos em teste (flags)">
+            {erroFlag ? <p className="mb-2 text-xs font-medium text-rose-700">{erroFlag}</p> : null}
+            <ul className="space-y-2">
+              {dados.flags.map((flag) => (
+                <li key={flag.chave} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-800">{flag.nome}</p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      <span className="font-mono">{flag.chave}</span>
+                      {flag.descricao ? " · " + flag.descricao : ""}
+                    </p>
+                  </div>
+                  {dados.papel === "admin" ? (
+                    <button
+                      type="button"
+                      onClick={() => alternarFlag(flag.chave, !flag.ativa)}
+                      disabled={flagOcupada === flag.chave}
+                      className={
+                        "rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-50 " +
+                        (flag.ativa ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600")
+                      }
+                    >
+                      {flag.ativa ? "Ligada" : "Desligada"}
+                    </button>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-500">{flag.ativa ? "Ligada" : "Desligada"}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Cartao>
+        ) : null}
 
         <div className="grid gap-5 lg:grid-cols-2">
           <Cartao titulo={"Primeiros passos · " + feitos + " de " + marcos.length}>
@@ -562,6 +671,50 @@ export default function RaioX({ tenantId }: { tenantId: string }) {
           </Cartao>
         </div>
       </div>
+
+      {suporteAberto ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-slate-900">Entrar como {loja.nome}</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Você verá o sistema como o dono vê, somente para leitura, por 30 minutos. Nada pode ser alterado. O acesso
+              e o motivo ficam registrados.
+            </p>
+
+            <label className="mt-4 block text-xs font-semibold text-slate-700">
+              Motivo do acesso (obrigatório)
+              <textarea
+                value={motivoSuporte}
+                onChange={(evento) => setMotivoSuporte(evento.target.value)}
+                rows={3}
+                maxLength={300}
+                placeholder="Ex.: cliente relatou erro ao fechar o caixa"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+              />
+            </label>
+
+            {erroSuporte ? <p className="mt-2 text-xs font-medium text-rose-700">{erroSuporte}</p> : null}
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSuporteAberto(false)}
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                onClick={iniciarSuporte}
+                disabled={iniciando || motivoSuporte.trim().length < 10}
+                className="flex-1 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+              >
+                {iniciando ? "Entrando..." : "Entrar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

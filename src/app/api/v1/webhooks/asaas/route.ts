@@ -1,6 +1,5 @@
 import { NextRequest } from 'next/server';
-import { processarEvento, tokenValido } from '@/server/modules/billing-webhook';
-
+import { processarEvento, registrarFalhaEvento, tokenValido } from '@/server/modules/billing-webhook';
 
 export async function POST(req: NextRequest) {
   if (!tokenValido(req.headers.get('asaas-access-token'))) {
@@ -18,14 +17,18 @@ export async function POST(req: NextRequest) {
 
     return Response.json({ received: true, ...resultado }, { status: 200 });
   } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : 'erro desconhecido';
+
     console.error(
       JSON.stringify({
         level: 'ERROR',
         where: 'webhook.asaas',
         event: evento.event,
-        message: erro instanceof Error ? erro.message : 'erro desconhecido',
+        message: mensagem,
       })
     );
+
+    await registrarFalhaEvento(String(evento.id), mensagem).catch(() => undefined);
 
     return Response.json({ message: 'Falha ao processar.' }, { status: 500 });
   }

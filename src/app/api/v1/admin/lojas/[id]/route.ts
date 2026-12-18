@@ -12,9 +12,10 @@ export const GET = withPlatformStaff<{ id: string }>(async (_req, ctx) => {
     throw new ApiError(422, 'VALIDATION_ERROR', 'Loja inválida.');
   }
 
-  const [raiox, notas] = await Promise.all([
+  const [raiox, notas, flags] = await Promise.all([
     ctx.supabase.rpc('admin_raiox', { p_tenant_id: id }),
     ctx.supabase.rpc('admin_notas', { p_tenant_id: id }),
+    ctx.supabase.rpc('admin_flags_loja', { p_tenant_id: id }),
   ]);
 
   if (raiox.error) {
@@ -34,6 +35,7 @@ export const GET = withPlatformStaff<{ id: string }>(async (_req, ctx) => {
       papel: ctx.papel,
       ...dados,
       notas: notas.data ?? [],
+      flags: flags.data ?? [],
       limites: {
         produtos: LIMITES.produtos[plano],
         clientes: LIMITES.clientes[plano],

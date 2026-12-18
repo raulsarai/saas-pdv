@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/server/admin';
 import { ipDaRequisicao, limitar } from '@/server/modules/public-rate-limit';
 import { normalizarTelefone } from '@/server/modules/whatsapp';
 import { TERMOS_VERSAO } from '@/app/lib/legal';
+import { montarAtribuicao, registrarEventoCadastro } from '@/server/modules/leads-atribuicao';
 
 const origemSchema = z
   .object({
@@ -104,7 +105,7 @@ export async function POST(req: Request) {
     p_nome_loja: dados.nomeLoja,
     p_plano: dados.plano,
     p_termos_versao: TERMOS_VERSAO,
-    p_origem: dados.origem ?? {},
+    p_origem: montarAtribuicao(req, dados.origem),
   });
 
   if (lojaError || !loja) {
@@ -143,6 +144,8 @@ export async function POST(req: Request) {
       JSON.stringify({ level: 'ERROR', where: 'cadastro.perfil', message: perfilError.message })
     );
   }
+
+  await registrarEventoCadastro(req, admin, resultado.tenant_id, dados.plano);
 
   return NextResponse.json({ ok: true, slug: resultado.slug }, { status: 201 });
 }

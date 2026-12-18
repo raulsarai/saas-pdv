@@ -69,7 +69,27 @@ export function withAuth<TParams = Record<string, string>>(
       }
 
       const { data: memberships, error: memberError } = await query.limit(1);
-      const membership = memberships?.[0];
+      let membership = memberships?.[0];
+      let somenteLeitura = false;
+
+      // Modo suporte: quem não é da loja, mas tem uma sessão de suporte ativa, entra somente para leitura.
+      if (!membership && !memberError) {
+        const { data: sessaoSuporte } = await supabase.rpc('suporte_sessao_ativa');
+        const sessao = Array.isArray(sessaoSuporte) ? sessaoSuporte[0] : sessaoSuporte;
+
+        if (sessao?.tenant_id) {
+          membership = { tenant_id: sessao.tenant_id, role: 'owner', tenants: [] };
+          somenteLeitura = true;
+        }
+      }
+
+      if (somenteLeitura && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+        throw new ApiError(
+          403,
+          'SUPPORT_READ_ONLY',
+          'Modo suporte: somente leitura. Encerre o modo suporte para voltar ao painel.'
+        );
+      }
 
       if (memberError || !membership) {
         throw new ApiError(403, 'TENANT_NOT_FOUND', 'Usuário sem loja vinculada.');
@@ -95,7 +115,7 @@ export function withAuth<TParams = Record<string, string>>(
       }
 
       await exigirPlanoDaRota(req.method, req.nextUrl.pathname, membership.tenant_id);
-      await exigirEstagioDaRota(req.method, req.nextUrl.pathname, membership.tenant_id);
+      if (!somenteLeitura) await exigirEstagioDaRota(req.method, req.nextUrl.pathname, membership.tenant_id);
 
       let restrictedProfessionalId: string | null = null;
 

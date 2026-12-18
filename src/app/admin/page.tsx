@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import AdminNav from "./AdminNav";
 import { encerrarSessao } from "@/app/lib/autenticacao";
 import AcaoCobranca from "./AcaoCobranca";
 
@@ -76,6 +77,26 @@ export default function PainelPlataforma() {
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
   const [menu, setMenu] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+
+    const fechar = () => setMenu(null);
+    const tecla = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") setMenu(null);
+    };
+
+    window.addEventListener("resize", fechar);
+    window.addEventListener("scroll", fechar, true);
+    window.addEventListener("keydown", tecla);
+
+    return () => {
+      window.removeEventListener("resize", fechar);
+      window.removeEventListener("scroll", fechar, true);
+      window.removeEventListener("keydown", tecla);
+    };
+  }, [menu]);
   const [modal, setModal] = useState<{ tipo: "inativar" | "zerar"; cliente: Cliente } | null>(null);
   const [textoModal, setTextoModal] = useState("");
   const [forcarModal, setForcarModal] = useState(false);
@@ -242,6 +263,8 @@ export default function PainelPlataforma() {
           </div>
         </header>
 
+        <AdminNav />
+
         <section className={"grid gap-3 sm:grid-cols-3 lg:grid-cols-6" + (cartoes.length === 0 ? " hidden" : "")}>
           {cartoes.map((cartao) => (
             <div key={cartao.titulo} className="rounded-2xl bg-white p-4 shadow-sm">
@@ -344,7 +367,23 @@ export default function PainelPlataforma() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => setMenu(menu === cliente.tenant_id ? null : cliente.tenant_id)}
+                          onClick={(evento) => {
+                            if (menu === cliente.tenant_id) {
+                              setMenu(null);
+                              return;
+                            }
+
+                            const caixa = evento.currentTarget.getBoundingClientRect();
+                            const cabeAbaixo = window.innerHeight - caixa.bottom > 380;
+
+                            setMenuPos({
+                              right: Math.max(8, window.innerWidth - caixa.right),
+                              ...(cabeAbaixo
+                                ? { top: caixa.bottom + 4 }
+                                : { bottom: Math.max(8, window.innerHeight - caixa.top + 4) }),
+                            });
+                            setMenu(cliente.tenant_id);
+                          }}
                           disabled={ocupada === cliente.tenant_id}
                           className={
                             "rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" +
@@ -355,7 +394,12 @@ export default function PainelPlataforma() {
                         </button>
 
                         {menu === cliente.tenant_id ? (
-                          <div className="absolute right-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-xl bg-white py-1 shadow-xl ring-1 ring-slate-200">
+                          <>
+                          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+                          <div
+                            className="fixed z-50 w-52 overflow-y-auto rounded-xl bg-white py-1 shadow-xl ring-1 ring-slate-200"
+                            style={menuPos ? { ...menuPos, maxHeight: "calc(100vh - 16px)" } : undefined}
+                          >
                             {[7, 14, 30].map((dias) => (
                               <button
                                 key={dias}
@@ -429,6 +473,7 @@ export default function PainelPlataforma() {
                               Zerar dados da loja
                             </button>
                           </div>
+                          </>
                         ) : null}
                       </td>
                     </tr>

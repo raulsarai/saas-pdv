@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import GuardaLogin from "./components/GuardaLogin";
 import BarraSalvar from "./components/BarraSalvar";
 import ModalConfirmacao from "./components/ModalConfirmacao";
+import RastreadorLeads from "./components/RastreadorLeads";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,7 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col"><Suspense fallback={<div className="min-h-screen bg-slate-100" />}><GuardaLogin>{children}</GuardaLogin><BarraSalvar />
-        <ModalConfirmacao /></Suspense></body>
+        <ModalConfirmacao />
+        <RastreadorLeads /></Suspense></body>
     </html>
   );
 }

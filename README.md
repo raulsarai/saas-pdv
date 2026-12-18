@@ -1,34 +1,48 @@
-# Etapa 1C: leituras pagas e integrações
+# Etapa 1D: testes dos bloqueios de plano
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-1c.zip -d .
+unzip -o ~/Downloads/lumos-etapa-1d.zip -d .
 
-npx supabase db push
+npm run test
 
 npm run build
 ```
 
-## O que a migration faz
+Não há migration nesta etapa. Só nasce `tests/planos-bloqueios.test.ts`.
 
-- `resgatar_cashback`: exige `pdv.cashback`.
-- `inactive_customers`: exige `cli.inativos` e mantém a checagem de loja.
-- `purchase_suggestions`: exige `estoque.reposicao`.
-- `list_audit_logs`: exige `equipe.auditoria` e mantém a checagem de loja.
-- `metricas_crm`: exige `cli.marketing`.
-- `gerar_fila_campanhas`: só enfileira para lojas com `cli.marketing`.
-- `save_calendar_connection` e `delete_calendar_connection`: exigem `integ.google_agenda`.
-- `save_whatsapp_settings`: exige `integ.whatsapp`.
-- `save_payment_gateway`: exige `integ.pagamentos`.
-- `pay_commissions`: exige `comissoes.modulo`, além do gatilho que já existia.
+## Como ligar os testes
 
-## O que não muda
+O arquivo é pulado quando as variáveis não existem. Para rodar, crie três contas reais, uma em cada plano, e exporte:
 
-- `aniversariantes` fica liberada: a matriz coloca aniversariantes em todos os planos.
-- Nenhuma tabela ou dado é alterado.
-- Os gatilhos de plano continuam valendo para inserção.
+```bash
+export SUPABASE_TEST_URL="https://SEU-PROJETO.supabase.co"
+export SUPABASE_TEST_ANON_KEY="SUA-ANON-KEY"
 
-## Atenção
+export SUPABASE_TEST_ESSENCIAL_EMAIL="essencial@teste.com"
+export SUPABASE_TEST_ESSENCIAL_PASSWORD="..."
+export SUPABASE_TEST_ESSENCIAL_TENANT="uuid-da-loja-essencial"
 
-`metricas_crm` e `gerar_fila_campanhas` usam todas as lojas do usuário. O bloqueio é feito na primeira loja para as métricas e loja a loja na fila. Se um usuário tiver acesso a mais de uma loja com planos diferentes, as métricas seguem o plano da primeira loja encontrada.
+export SUPABASE_TEST_PRO_EMAIL="pro@teste.com"
+export SUPABASE_TEST_PRO_PASSWORD="..."
+export SUPABASE_TEST_PRO_TENANT="uuid-da-loja-pro"
+
+export SUPABASE_TEST_SCALE_EMAIL="scale@teste.com"
+export SUPABASE_TEST_SCALE_PASSWORD="..."
+export SUPABASE_TEST_SCALE_TENANT="uuid-da-loja-scale"
+```
+
+## O que cada teste prova
+
+- Uso interno, vários pagamentos, fechamento por forma, reabrir venda, auditoria, inativos, reposição, Google Agenda e WhatsApp são barrados com `42501` no plano errado.
+- O Scale passa pelo bloqueio e para na validação seguinte, provando que o caminho legítimo segue aberto.
+- O Essencial continua lendo o próprio plano efetivo.
+
+## Por que nenhum teste grava dados
+
+Todas as chamadas usam carrinho vazio, caixa inexistente ou id aleatório. A checagem de plano acontece antes de qualquer escrita, então o teste mede só a barreira. Nenhuma venda, caixa ou configuração é criada.
+
+## Segurança
+
+Use um projeto de teste ou uma loja descartável. Não rode contra a produção com lojas de clientes.

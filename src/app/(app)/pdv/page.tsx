@@ -21,6 +21,7 @@ import SelectBusca from "../../components/SelectBusca";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
 import NovoClienteRapido from "../../components/NovoClienteRapido";
 import PedidosCatalogoPdv from "../../components/PedidosCatalogoPdv";
+import ComissaoVendedor from "../../components/ComissaoVendedor";
 import { usePlano } from "../../lib/usePlano";
 import DescontoFuncionario from "../../components/DescontoFuncionario";
 import type { MembroEquipe } from "../../components/DescontoFuncionario";
@@ -389,6 +390,14 @@ export default function PaginaPdv() {
         />
       ) : null}
       {permite("pdv.pedidos_catalogo") ? <PedidosCatalogoPdv /> : null}
+      <div className="px-1">
+        <ComissaoVendedor
+          carrinho={carrinho}
+          produtos={produtos}
+          desconto={descontoAplicado}
+          ativo={permite("pdv.comissao")}
+        />
+      </div>
       <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0 space-y-4">
           <div className="rounded-3xl bg-white p-5 shadow-sm">

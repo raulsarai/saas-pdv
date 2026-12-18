@@ -1,40 +1,30 @@
-# Etapa 4A: vários pagamentos na mesma venda
+# Etapa 4B: correção do build e da montagem
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-4a.zip -d .
+unzip -o ~/Downloads/lumos-etapa-4b-fix.zip -d .
 
-node scripts/aplicar-pagamentos-multiplos.mjs
+node scripts/aplicar-comissao-pdv.mjs
 
 npm run build
 ```
 
-Não há migration. O backend já aceitava uma lista de pagamentos; era a tela que enviava um só.
+Não há migration. A migration da 4B já foi aplicada.
 
-## O que entra
+## O que corrige
 
-- `src/app/components/PagamentosVenda.tsx`: botão flutuante "Dividir pagamento" com modal para somar formas, ver falta e troco.
-- Script que liga o componente ao PDV e ao provedor de dados, sem reescrever os arquivos inteiros.
+- Remove `export const runtime = 'nodejs'` da rota de simulação. Com Cache Components ligado, o Next recusa esse export, e o Node já é o padrão.
+- O script agora ancora no import e no ponto de montagem de `PedidosCatalogoPdv`, que existem no PDV. Antes ele esperava o `PagamentosVenda`, que só existe se a 4A foi aplicada.
 
-## Como funciona
+## Sobre a 4A
 
-- Sem divisão, a venda sai como hoje, na forma escolhida no carrinho.
-- Com divisão, o PDV envia a lista e o banco valida a soma contra o total.
-- O botão só aparece com `pdv.multi_pagamento`, carrinho cheio e sem cortesia.
-- Depois de finalizar, a divisão é limpa sozinha.
+O erro "Âncora de import não encontrada" indica que o PDV não tem o `PagamentosVenda`. Se você ainda não rodou a versão corrigida da 4A, rode depois desta:
 
-## O que o script altera
+```bash
+unzip -o ~/Downloads/lumos-etapa-4a.zip -d .
+node scripts/aplicar-pagamentos-multiplos.mjs
+npm run build
+```
 
-No `DadosProvider.tsx`: cria o tipo `PagamentoVenda`, o estado `pagamentos`, troca a lista fixa de um pagamento pela lista real, limpa após a venda e expõe no contexto.
-
-No `pdv/page.tsx`: importa o componente, lê o estado e monta o botão.
-
-Cada alteração usa uma âncora exata. Se alguma não existir, o script para sem gravar nada.
-
-## Conferência depois do build
-
-1. No Pro ou Scale, monte um carrinho e clique em "Dividir pagamento".
-2. Adicione Pix de 50 e Dinheiro do resto.
-3. Finalize e confira o cupom com as duas formas.
-4. No Essencial, o botão não deve aparecer.
+As duas etapas são independentes e podem ser aplicadas em qualquer ordem.

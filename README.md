@@ -1,20 +1,32 @@
-# Correção do PDV: variáveis do contexto
+# Correção: montar pagamentos e vendedor no PDV
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-fix-pdv-vendedor.zip -d .
+unzip -o ~/Downloads/lumos-fix-pdv-montagem.zip -d .
 
-node scripts/corrigir-destructure-pdv.mjs
+node scripts/montar-componentes-pdv.mjs
 
 npm run build
 ```
 
-## O que faz
+## Por que é necessário
 
-Lê o destructure do `useDados` no PDV e adiciona apenas o que estiver faltando:
+O PDV tem as variáveis do contexto, mas não renderiza os componentes. Sem isso:
 
-- `vendedorId` e `setVendedorId`, usados pelo seletor e pela prévia de comissão.
-- `pagamentos` e `setPagamentos`, usados pelo botão de dividir pagamento.
+- O botão de dividir pagamento não aparece.
+- O seletor de vendedor não aparece.
 
-Se as quatro já existirem, não grava nada. Se a âncora `setFormaPagamento` não aparecer exatamente uma vez, para sem alterar o arquivo.
+O banco já está pronto para os dois.
+
+## O que o script faz
+
+- Importa `PagamentosVenda` e `VendedorVenda`, se ainda não estiverem importados.
+- Monta os dois logo após o `PedidosCatalogoPdv`.
+- Se já estiverem montados, não duplica.
+
+## Conferência
+
+1. No Pro, com carrinho cheio, o botão flutuante de dividir pagamento aparece.
+2. No Scale, o seletor de vendedor aparece acima do PDV.
+3. No Essencial, nenhum dos dois aparece.

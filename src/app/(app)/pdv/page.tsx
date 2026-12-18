@@ -21,6 +21,8 @@ import SelectBusca from "../../components/SelectBusca";
 import { confirmar as confirmarDialogo } from "../../lib/dialogo";
 import NovoClienteRapido from "../../components/NovoClienteRapido";
 import PedidosCatalogoPdv from "../../components/PedidosCatalogoPdv";
+import PagamentosVenda from "../../components/PagamentosVenda";
+import VendedorVenda from "../../components/VendedorVenda";
 import ComissaoVendedor from "../../components/ComissaoVendedor";
 import { usePlano } from "../../lib/usePlano";
 import DescontoFuncionario from "../../components/DescontoFuncionario";
@@ -394,6 +396,20 @@ export default function PaginaPdv() {
         />
       ) : null}
       {permite("pdv.pedidos_catalogo") ? <PedidosCatalogoPdv /> : null}
+      <div className="px-1">
+        <VendedorVenda
+          membros={membrosEquipe}
+          vendedorId={vendedorId}
+          aoAlterar={setVendedorId}
+          ativo={permite("pdv.comissao")}
+        />
+      </div>
+      <PagamentosVenda
+        total={totalCarrinho}
+        pagamentos={pagamentos}
+        aoAlterar={setPagamentos}
+        ativo={permite("pdv.multi_pagamento") && carrinho.length > 0 && !cortesia}
+      />
       <div className="px-1">
         <ComissaoVendedor
           carrinho={carrinho}

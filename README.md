@@ -1,48 +1,50 @@
-# Etapa 1D: testes dos bloqueios de plano
+# Etapa 2: mapa único de rota para recurso
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-1d.zip -d .
-
-npm run test
+unzip -o ~/Downloads/lumos-etapa-2.zip -d .
 
 npm run build
 ```
 
-Não há migration nesta etapa. Só nasce `tests/planos-bloqueios.test.ts`.
+Não há migration. Só o arquivo `src/server/modules/plan-guard.ts` é substituído.
 
-## Como ligar os testes
+## O que mudou
 
-O arquivo é pulado quando as variáveis não existem. Para rodar, crie três contas reais, uma em cada plano, e exporte:
+- A lista de cinco prefixos de escrita virou um mapa único, com rota, métodos e recurso.
+- O mapa agora vale também para leitura nas rotas pagas.
+- A mensagem de erro é sempre `PLAN_REQUIRED`, com o nome do plano no texto.
+- `/api/v1/sales/[id]/reopen` é reconhecida por padrão de caminho, então só a reabertura exige `pdv.reabrir`. A venda normal não é afetada.
 
-```bash
-export SUPABASE_TEST_URL="https://SEU-PROJETO.supabase.co"
-export SUPABASE_TEST_ANON_KEY="SUA-ANON-KEY"
+## Rotas cobertas
 
-export SUPABASE_TEST_ESSENCIAL_EMAIL="essencial@teste.com"
-export SUPABASE_TEST_ESSENCIAL_PASSWORD="..."
-export SUPABASE_TEST_ESSENCIAL_TENANT="uuid-da-loja-essencial"
+| Rota | Recurso |
+|---|---|
+| `/api/v1/customers` em PATCH, PUT e DELETE | `cli.completo` |
+| `/api/v1/customers/cashback` | `cli.fidelidade` |
+| `/api/v1/commissions` | `comissoes.modulo` |
+| `/api/v1/agenda` | `agenda.modulo` |
+| `/api/v1/materials` | `estoque.insumos` |
+| `/api/v1/promotions` e `/api/v1/pricing/promotions` | `estoque.promocoes` |
+| `/api/v1/stock/losses` | `estoque.perdas` |
+| `/api/v1/suppliers` | `estoque.fornecedores` |
+| `/api/v1/catalogo/pedidos` | `catalogo.pedidos` |
+| `/api/v1/catalogo/settings` | `catalogo.vitrine` |
+| `/api/v1/cash/close` | `caixa.por_forma` |
+| `/api/v1/sales/authorize-employee-discount` | `pdv.desc_funcionario` |
+| `/api/v1/sales/[id]/reopen` | `pdv.reabrir` |
+| `/api/v1/audit` | `equipe.auditoria` |
+| `/api/v1/reports/cmv`, `estoque`, `curva-abc`, `promocoes`, `reposicao`, `perdas`, `uso-interno` e `comissoes` | Relatório correspondente |
+| `/api/integracao/google` | `integ.google_agenda` |
 
-export SUPABASE_TEST_PRO_EMAIL="pro@teste.com"
-export SUPABASE_TEST_PRO_PASSWORD="..."
-export SUPABASE_TEST_PRO_TENANT="uuid-da-loja-pro"
+## O que continua fora, de propósito
 
-export SUPABASE_TEST_SCALE_EMAIL="scale@teste.com"
-export SUPABASE_TEST_SCALE_PASSWORD="..."
-export SUPABASE_TEST_SCALE_TENANT="uuid-da-loja-scale"
-```
+- `/api/v1/sales` em POST: a venda é liberada em todos os planos. O que é pago dentro dela já é barrado no banco.
+- `/api/v1/products`: os limites e os recursos de kit, insumo e fornecedor são barrados na função do banco.
+- `/api/v1/reports/profit` e `/api/v1/reports`: lucro existe nos três planos.
+- `/api/v1/webhooks/asaas` e `/api/public/*`: rotas públicas, sem sessão.
 
-## O que cada teste prova
+## Efeito esperado
 
-- Uso interno, vários pagamentos, fechamento por forma, reabrir venda, auditoria, inativos, reposição, Google Agenda e WhatsApp são barrados com `42501` no plano errado.
-- O Scale passa pelo bloqueio e para na validação seguinte, provando que o caminho legítimo segue aberto.
-- O Essencial continua lendo o próprio plano efetivo.
-
-## Por que nenhum teste grava dados
-
-Todas as chamadas usam carrinho vazio, caixa inexistente ou id aleatório. A checagem de plano acontece antes de qualquer escrita, então o teste mede só a barreira. Nenhuma venda, caixa ou configuração é criada.
-
-## Segurança
-
-Use um projeto de teste ou uma loja descartável. Não rode contra a produção com lojas de clientes.
+Uma chamada direta a `/api/v1/suppliers` no Essencial recebe `403` com código `PLAN_REQUIRED` e o texto "Recurso disponível no plano Pro." A mesma rota no Pro segue normal.

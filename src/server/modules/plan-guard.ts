@@ -11,13 +11,43 @@ type LinhaAssinatura = {
 
 const PLANOS: Plano[] = ['essencial', 'pro', 'scale'];
 
-// Escrita (POST, PUT, PATCH, DELETE) nestas rotas exige o recurso. Leitura continua liberada.
-const REGRAS_ESCRITA: { prefixo: string; recurso: Recurso }[] = [
+type RegraRota = {
+  prefixo: string;
+  recurso: Recurso;
+  metodos?: string[];
+};
+
+// Mapa único: rota, método e recurso. Sem "metodos", vale para qualquer método.
+// A ordem importa: regras mais específicas vêm antes.
+const REGRAS: RegraRota[] = [
+  { prefixo: '/api/v1/customers/cashback', recurso: 'cli.fidelidade' },
+  { prefixo: '/api/v1/customers', recurso: 'cli.completo', metodos: ['PATCH', 'PUT', 'DELETE'] },
+
   { prefixo: '/api/v1/commissions', recurso: 'comissoes.modulo' },
   { prefixo: '/api/v1/agenda', recurso: 'agenda.modulo' },
   { prefixo: '/api/v1/materials', recurso: 'estoque.insumos' },
   { prefixo: '/api/v1/promotions', recurso: 'estoque.promocoes' },
+  { prefixo: '/api/v1/pricing/promotions', recurso: 'estoque.promocoes' },
   { prefixo: '/api/v1/stock/losses', recurso: 'estoque.perdas' },
+  { prefixo: '/api/v1/suppliers', recurso: 'estoque.fornecedores' },
+
+  { prefixo: '/api/v1/catalogo/pedidos', recurso: 'catalogo.pedidos' },
+  { prefixo: '/api/v1/catalogo/settings', recurso: 'catalogo.vitrine' },
+
+  { prefixo: '/api/v1/cash/close', recurso: 'caixa.por_forma' },
+  { prefixo: '/api/v1/sales/authorize-employee-discount', recurso: 'pdv.desc_funcionario' },
+
+  { prefixo: '/api/v1/audit', recurso: 'equipe.auditoria' },
+  { prefixo: '/api/v1/reports/cmv', recurso: 'rel.cmv' },
+  { prefixo: '/api/v1/reports/estoque', recurso: 'rel.estoque' },
+  { prefixo: '/api/v1/reports/curva-abc', recurso: 'rel.curva_abc' },
+  { prefixo: '/api/v1/reports/promocoes', recurso: 'rel.promocoes' },
+  { prefixo: '/api/v1/reports/reposicao', recurso: 'rel.reposicao' },
+  { prefixo: '/api/v1/reports/perdas', recurso: 'rel.perdas' },
+  { prefixo: '/api/v1/reports/uso-interno', recurso: 'rel.uso_interno' },
+  { prefixo: '/api/v1/reports/comissoes', recurso: 'rel.comissoes' },
+
+  { prefixo: '/api/integracao/google', recurso: 'integ.google_agenda' },
 ];
 
 export function calcularPlano(linha: LinhaAssinatura | null): Plano {
@@ -72,14 +102,25 @@ export async function exigirRecurso(tenantId: string, recurso: Recurso) {
   }
 }
 
+function regraDaRota(metodo: string, caminho: string): RegraRota | undefined {
+  return REGRAS.find((regra) => {
+    if (regra.metodos && !regra.metodos.includes(metodo)) return false;
+
+    return caminho === regra.prefixo || caminho.startsWith(regra.prefixo + '/');
+  });
+}
+
 export async function exigirPlanoDaRota(metodo: string, caminho: string, tenantId: string) {
-  if (metodo === 'GET' || metodo === 'HEAD' || metodo === 'OPTIONS') return;
+  if (metodo === 'OPTIONS' || metodo === 'HEAD') return;
 
   if (metodo === 'POST' && caminho === '/api/v1/customers') await exigirLimiteClientes(tenantId);
 
-  const regra = REGRAS_ESCRITA.find(
-    (item) => caminho === item.prefixo || caminho.startsWith(item.prefixo + '/'),
-  );
+  if (metodo === 'POST' && /^\/api\/v1\/sales\/[^/]+\/reopen$/.test(caminho)) {
+    await exigirRecurso(tenantId, 'pdv.reabrir');
+    return;
+  }
+
+  const regra = regraDaRota(metodo, caminho);
 
   if (regra) await exigirRecurso(tenantId, regra.recurso);
 }

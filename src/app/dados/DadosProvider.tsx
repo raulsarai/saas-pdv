@@ -137,6 +137,7 @@ function useLogicaDados() {
   const [cliente, setCliente] = useState("");
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("Pix");
   const [pagamentos, setPagamentos] = useState<PagamentoVenda[]>([]);
+  const [vendedorId, setVendedorId] = useState("");
   const [desconto, setDesconto] = useState(0);
   const [descontoFuncionario, setDescontoFuncionario] = useState(0);
   const [cortesia, setCortesia] = useState(false);
@@ -2709,6 +2710,7 @@ function useLogicaDados() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           idempotencyKey: chaveVenda.current,
+        sellerUserId: vendedorId || null,
           customerName: cliente.trim() || null,
           discount: Number((cortesia ? subtotalCarrinho : descontoAplicado).toFixed(2)),
           courtesy: cortesia,
@@ -2769,6 +2771,7 @@ function useLogicaDados() {
       setCashbackDisponivel(0);
       setFormaPagamento(config.comercial.formaPagamentoPadrao);
         setPagamentos([]);
+        setVendedorId("");
       chaveVenda.current = "";
     } catch (erro) {
       setErroPdv(
@@ -2976,6 +2979,8 @@ function useLogicaDados() {
     setFormaPagamento,
     pagamentos,
     setPagamentos,
+    vendedorId,
+    setVendedorId,
     desconto,
     setDesconto,
     descontoFuncionario,

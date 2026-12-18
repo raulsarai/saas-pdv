@@ -1,30 +1,39 @@
-# Etapa 4B: correção do build e da montagem
+# Etapa 4C: vendedor da venda
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-4b-fix.zip -d .
+unzip -o ~/Downloads/lumos-etapa-4c.zip -d .
 
-node scripts/aplicar-comissao-pdv.mjs
+npx supabase db push
+
+node scripts/aplicar-vendedor-pdv.mjs
 
 npm run build
 ```
 
-Não há migration. A migration da 4B já foi aplicada.
+## O que entra
 
-## O que corrige
+- A função `finalize_sale` passa a aceitar `p_seller_user_id`. Sem ele, vale o usuário logado.
+- A venda é gravada com `seller_id` do vendedor escolhido.
+- A comissão vai para o vendedor escolhido e usa as regras de vendedor dele.
+- O seletor de vendedor aparece acima do PDV, apenas no Scale.
+- O `sales.ts` aceita e repassa `sellerUserId`.
 
-- Remove `export const runtime = 'nodejs'` da rota de simulação. Com Cache Components ligado, o Next recusa esse export, e o Node já é o padrão.
-- O script agora ancora no import e no ponto de montagem de `PedidosCatalogoPdv`, que existem no PDV. Antes ele esperava o `PagamentosVenda`, que só existe se a 4A foi aplicada.
+## Regras de segurança
 
-## Sobre a 4A
+- Só dono e gerente podem registrar venda no nome de outra pessoa. Caixa vendendo para outro vendedor recebe erro.
+- O vendedor precisa pertencer à equipe do tenant.
+- Preço editado continua dependendo do papel de quem opera, não do vendedor escolhido.
+- O dono isento de comissão é avaliado pelo papel do vendedor.
 
-O erro "Âncora de import não encontrada" indica que o PDV não tem o `PagamentosVenda`. Se você ainda não rodou a versão corrigida da 4A, rode depois desta:
+## Dependência
 
-```bash
-unzip -o ~/Downloads/lumos-etapa-4a.zip -d .
-node scripts/aplicar-pagamentos-multiplos.mjs
-npm run build
-```
+A 4C assume a 4B aplicada, porque o seletor usa o mesmo recurso `pdv.comissao` e o mesmo bloco do PDV. Se a 4B ainda não estiver no PDV, rode antes `node scripts/aplicar-comissao-pdv.mjs`.
 
-As duas etapas são independentes e podem ser aplicadas em qualquer ordem.
+## Conferência
+
+1. Entre como dono, escolha um caixa como vendedor e finalize uma venda.
+2. Confira em Vendas que o vendedor é o caixa escolhido.
+3. Veja a comissão em Comissões, no nome dele.
+4. Entre como caixa e confirme que o seletor não permite escolher outra pessoa.

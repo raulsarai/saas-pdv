@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ListaPlano from "../../../components/ListaPlano";
 
 type Plano = {
   id: string;
@@ -203,13 +204,19 @@ export default function PaginaAssinatura() {
       <div className="grid gap-4 lg:grid-cols-3">
         {planos.map((plano) => {
           const atual = plano.id === assinatura.plano.id;
+          const destaque = plano.id === "pro";
           const preco = anual ? plano.preco_anual_mensal : plano.preco_mensal;
 
           return (
             <article
               key={plano.id}
-              className={"flex min-w-0 flex-col rounded-3xl bg-white p-6 shadow-sm " + (atual ? "ring-2 ring-purple-500" : "")}
+              className={"relative flex min-w-0 flex-col rounded-3xl bg-white p-6 shadow-sm " + (atual ? "ring-2 ring-purple-500" : destaque ? "shadow-lg ring-2 ring-orange-400" : "")}
             >
+              {destaque ? (
+                <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white shadow">
+                  🔥 Melhor custo-benefício
+                </span>
+              ) : null}
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-bold text-slate-900">{plano.nome}</h2>
                 {atual ? (
@@ -222,16 +229,7 @@ export default function PaginaAssinatura() {
               </p>
               <p className="mt-1 text-xs text-slate-500">{anual ? brl(preco * 12) + " por ano" : "sem fidelidade"}</p>
 
-              <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-700">
-                <li>
-                  {plano.limite_operadores === null
-                    ? "Operadores de caixa ilimitados"
-                    : plano.limite_operadores + (plano.limite_operadores === 1 ? " operador de caixa" : " operadores de caixa")}
-                </li>
-                <li>{plano.modulos.length} módulos liberados</li>
-                <li>Precificação pela margem real</li>
-                <li>Suporte por WhatsApp</li>
-              </ul>
+              <ListaPlano plano={plano} planos={planos} />
 
               {atual ? (
                 <button type="button" disabled className="mt-5 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-500">

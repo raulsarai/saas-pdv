@@ -8,6 +8,7 @@ type Props = {
   carrinho: ItemCarrinho[];
   produtos: Produto[];
   desconto: number;
+  vendedorId?: string;
   ativo: boolean;
 };
 
@@ -20,7 +21,7 @@ type Resposta = {
   linhas?: { produto: string; percentual: number; base: number; valor: number }[];
 };
 
-export default function ComissaoVendedor({ carrinho, produtos, desconto, ativo }: Props) {
+export default function ComissaoVendedor({ carrinho, produtos, desconto, vendedorId, ativo }: Props) {
   const [dados, setDados] = useState<Resposta | null>(null);
   const [erro, setErro] = useState(false);
   const [aberto, setAberto] = useState(false);
@@ -51,7 +52,7 @@ export default function ComissaoVendedor({ carrinho, produtos, desconto, ativo }
       return;
     }
 
-    const chave = JSON.stringify({ itens, desconto });
+    const chave = JSON.stringify({ itens, desconto, vendedorId });
 
     if (chave === ultimaChave.current) return;
 
@@ -63,7 +64,7 @@ export default function ComissaoVendedor({ carrinho, produtos, desconto, ativo }
         const resposta = await fetch("/api/v1/commissions/simulate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ itens, desconto }),
+          body: JSON.stringify({ itens, desconto, vendedorId: vendedorId || null }),
         });
 
         if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
@@ -83,7 +84,7 @@ export default function ComissaoVendedor({ carrinho, produtos, desconto, ativo }
       cancelado = true;
       clearTimeout(temporizador);
     };
-  }, [ativo, itens, desconto]);
+  }, [ativo, itens, desconto, vendedorId]);
 
   if (!ativo) return null;
 

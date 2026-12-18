@@ -14,6 +14,7 @@ export const simulacaoSchema = z.object({
     )
     .max(200),
   desconto: z.number().nonnegative().default(0),
+  vendedorId: z.string().uuid().nullable().optional(),
 });
 
 export type SimulacaoComissao = {
@@ -33,6 +34,7 @@ export async function simularComissao(
     p_tenant_id: ctx.tenantId,
     p_items: input.itens,
     p_desconto: input.desconto,
+    p_seller_user_id: input.vendedorId ?? null,
   });
 
   if (error) {

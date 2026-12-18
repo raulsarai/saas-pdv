@@ -82,6 +82,10 @@ export default function PaginaPdv() {
     clientes,
     formaPagamento,
     setFormaPagamento,
+    vendedorId,
+    setVendedorId,
+    pagamentos,
+    setPagamentos,
     desconto,
     setDesconto,
     descontoFuncionario,
@@ -395,6 +399,7 @@ export default function PaginaPdv() {
           carrinho={carrinho}
           produtos={produtos}
           desconto={descontoAplicado}
+          vendedorId={vendedorId}
           ativo={permite("pdv.comissao")}
         />
       </div>

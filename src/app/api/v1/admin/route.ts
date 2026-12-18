@@ -1,14 +1,16 @@
-import { withPlatformAdmin } from '@/server/http/with-platform-admin';
+import { withPlatformStaff } from '@/server/http/with-platform-admin';
 import { ApiError } from '@/server/http/api-error';
 
-export const GET = withPlatformAdmin(async (_req, ctx) => {
-  const [metricas, clientes, leads] = await Promise.all([
-    ctx.supabase.rpc('admin_metricas'),
+export const GET = withPlatformStaff(async (_req, ctx) => {
+  const ehAdmin = ctx.papel === 'admin';
+
+  const [clientes, metricas, leads] = await Promise.all([
     ctx.supabase.rpc('admin_clientes'),
-    ctx.supabase.rpc('admin_leads_origem'),
+    ehAdmin ? ctx.supabase.rpc('admin_metricas') : Promise.resolve({ data: null, error: null }),
+    ehAdmin ? ctx.supabase.rpc('admin_leads_origem') : Promise.resolve({ data: [], error: null }),
   ]);
 
-  const erro = metricas.error ?? clientes.error ?? leads.error;
+  const erro = clientes.error ?? metricas.error ?? leads.error;
 
   if (erro) {
     console.error(JSON.stringify({ level: 'ERROR', requestId: ctx.requestId, where: 'admin', message: erro.message }));
@@ -18,6 +20,7 @@ export const GET = withPlatformAdmin(async (_req, ctx) => {
   return Response.json(
     {
       email: ctx.email,
+      papel: ctx.papel,
       metricas: metricas.data,
       clientes: clientes.data ?? [],
       leads: leads.data ?? [],

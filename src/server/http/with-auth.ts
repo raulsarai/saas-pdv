@@ -2,6 +2,7 @@ import { NextRequest, connection } from 'next/server';
 import { createServerSupabaseClient } from '@/app/lib/supabase/server';
 import { ApiError, handleApiError } from './api-error';
 import { exigirPlanoDaRota } from '@/server/modules/plan-guard';
+import { exigirEstagioDaRota } from '@/server/modules/cobranca-guard';
 
 export type MemberRole = 'owner' | 'manager' | 'cashier';
 
@@ -94,6 +95,7 @@ export function withAuth<TParams = Record<string, string>>(
       }
 
       await exigirPlanoDaRota(req.method, req.nextUrl.pathname, membership.tenant_id);
+      await exigirEstagioDaRota(req.method, req.nextUrl.pathname, membership.tenant_id);
 
       let restrictedProfessionalId: string | null = null;
 

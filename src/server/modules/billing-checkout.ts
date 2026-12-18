@@ -18,6 +18,7 @@ export const checkoutSchema = z.object({
   cpfCnpj: z.string().trim().min(11, 'CPF ou CNPJ incompleto.').max(18),
   email: z.string().trim().email('E-mail inválido.').optional().or(z.literal('')),
   aceiteFidelidade: z.boolean().optional(),
+  cupom: z.string().trim().max(40).optional().or(z.literal('')),
 });
 
 type Preco = {
@@ -51,13 +52,47 @@ export async function iniciarCheckout(ctx: AuthContext, entrada: z.infer<typeof 
   }
 
   const preco = precoBruto as Preco;
-  const valor = Number(preco.valor_cobranca);
+  const valorBase = Number(preco.valor_cobranca);
+  let valor = valorBase;
+  let descontoPct = 0;
+  let cupomCodigo: string | null = null;
   const documento = entrada.cpfCnpj.replace(/\D/g, '');
   const rotuloPlano = entrada.planoId.charAt(0).toUpperCase() + entrada.planoId.slice(1);
 
   try {
     const admin = supabaseAdmin();
     let clienteId: string;
+
+    if (entrada.cupom) {
+      const { data: cupomData, error: cupomErro } = await admin.rpc('cupom_validar', {
+        p_codigo: entrada.cupom,
+        p_tenant_id: ctx.tenantId,
+      });
+
+      if (cupomErro || !cupomData) {
+        throw new ApiError(422, 'COUPON_INVALID', cupomErro?.message ?? 'Cupom inválido.');
+      }
+
+      descontoPct = Number((cupomData as { pct: number }).pct);
+      cupomCodigo = (cupomData as { codigo: string }).codigo;
+    } else {
+      const { data: atual } = await admin
+        .from('subscriptions')
+        .select('desconto_pct, desconto_ate')
+        .eq('tenant_id', ctx.tenantId)
+        .maybeSingle();
+
+      const pctAtual = Number((atual as { desconto_pct: number | null } | null)?.desconto_pct ?? 0);
+      const ateAtual = (atual as { desconto_ate: string | null } | null)?.desconto_ate ?? null;
+
+      if (pctAtual > 0 && (!ateAtual || new Date(ateAtual).getTime() > Date.now())) descontoPct = pctAtual;
+    }
+
+    valor = Math.round(valorBase * (100 - descontoPct)) / 100;
+
+    if (valor < 5) {
+      throw new ApiError(422, 'VALUE_TOO_LOW', 'O valor final ficaria abaixo de R$ 5,00.');
+    }
 
     const { data: vinculo } = await admin
       .from('billing_customers')
@@ -155,7 +190,21 @@ export async function iniciarCheckout(ctx: AuthContext, entrada: z.infer<typeof 
       throw new ApiError(500, 'CHECKOUT_SAVE_FAILED', 'Cobrança criada, mas não foi possível registrar no sistema.');
     }
 
+    if (cupomCodigo) {
+      const { error: resgateErro } = await admin.rpc('cupom_resgatar', {
+        p_codigo: cupomCodigo,
+        p_tenant_id: ctx.tenantId,
+      });
+
+      if (resgateErro) {
+        console.error(
+          JSON.stringify({ level: 'ERROR', requestId: ctx.requestId, where: 'checkout.cupom', message: resgateErro.message })
+        );
+      }
+    }
+
     return {
+      desconto: descontoPct,
       assinaturaId: gatewayAssinaturaId,
       tipo: preco.tipo,
       valor,

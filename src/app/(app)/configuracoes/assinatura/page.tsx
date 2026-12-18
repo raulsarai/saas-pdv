@@ -25,6 +25,8 @@ type Assinatura = {
   cancelamentoAgendado: boolean;
   emTeste?: boolean;
   planoEscolhido?: string;
+  descontoPct?: number;
+  descontoAte?: string | null;
 };
 
 type Dados = { assinatura: Assinatura; planos: Plano[]; podeGerenciar: boolean };
@@ -93,6 +95,14 @@ function resumoCobranca(plano: Plano, anual: boolean, forma: Forma) {
   };
 }
 
+function valorCobrado(plano: Plano, anual: boolean, forma: Forma) {
+  if (!anual) return plano.preco_mensal;
+
+  return forma === "PIX" ? plano.preco_anual_mensal * 12 : plano.preco_anual_mensal;
+}
+
+type CupomInfo = { codigo: string; pct: number; meses: number | null };
+
 function textoCancelamento(previa: Previa) {
   const c = previa.calculo;
 
@@ -123,6 +133,10 @@ export default function PaginaAssinatura() {
   const [aceiteFidelidade, setAceiteFidelidade] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroCheckout, setErroCheckout] = useState("");
+  const [cupom, setCupom] = useState("");
+  const [cupomInfo, setCupomInfo] = useState<CupomInfo | null>(null);
+  const [erroCupom, setErroCupom] = useState("");
+  const [validandoCupom, setValidandoCupom] = useState(false);
 
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [cancelando, setCancelando] = useState(false);
@@ -153,6 +167,30 @@ export default function PaginaAssinatura() {
 
   const comFidelidade = anual && forma === "CREDIT_CARD";
 
+  async function validarCupom() {
+    setErroCupom("");
+    setCupomInfo(null);
+    setValidandoCupom(true);
+
+    try {
+      const resposta = await fetch("/api/v1/billing/cupom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo: cupom }),
+      });
+
+      const corpo = await resposta.json().catch(() => null);
+
+      if (!resposta.ok) throw new Error(corpo?.message ?? "Cupom inválido.");
+
+      setCupomInfo(corpo as CupomInfo);
+    } catch (falha) {
+      setErroCupom(falha instanceof Error ? falha.message : "Cupom inválido.");
+    } finally {
+      setValidandoCupom(false);
+    }
+  }
+
   async function contratar() {
     if (!planoEscolhido) return;
 
@@ -170,6 +208,7 @@ export default function PaginaAssinatura() {
           nome,
           cpfCnpj: documento,
           aceiteFidelidade: comFidelidade ? aceiteFidelidade : undefined,
+          cupom: cupomInfo ? cupomInfo.codigo : undefined,
         }),
       });
 
@@ -303,6 +342,13 @@ export default function PaginaAssinatura() {
           </div>
         </div>
 
+        {assinatura.descontoPct ? (
+          <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            Desconto de {assinatura.descontoPct}% ativo
+            {assinatura.descontoAte ? " até " + dataBr(assinatura.descontoAte) : ""}.
+          </p>
+        ) : null}
+
         {assinatura.cancelamentoAgendado ? (
           <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
             Cancelamento solicitado. Seu acesso segue até {dataBr(assinatura.periodoFim)}.
@@ -372,6 +418,9 @@ export default function PaginaAssinatura() {
                     setPlanoEscolhido(plano);
                     setErroCheckout("");
                     setAceiteFidelidade(false);
+                    setCupom("");
+                    setCupomInfo(null);
+                    setErroCupom("");
                   }}
                   className="mt-5 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-purple-700"
                 >
@@ -456,6 +505,46 @@ export default function PaginaAssinatura() {
             <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
               {resumoCobranca(planoEscolhido, anual, forma).detalhe}
             </p>
+
+            {assinatura.descontoPct ? (
+              <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                Desconto de {assinatura.descontoPct}% ativo na sua conta
+                {assinatura.descontoAte ? " até " + dataBr(assinatura.descontoAte) : ""}. Ele é aplicado ao valor.
+              </p>
+            ) : (
+              <div className="mt-3">
+                <p className="text-xs font-semibold text-slate-700">Cupom de desconto</p>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    value={cupom}
+                    onChange={(evento) => {
+                      setCupom(evento.target.value.toUpperCase());
+                      setCupomInfo(null);
+                      setErroCupom("");
+                    }}
+                    placeholder="Digite o cupom"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={validarCupom}
+                    disabled={validandoCupom || cupom.trim().length < 3}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                  >
+                    {validandoCupom ? "..." : "Aplicar"}
+                  </button>
+                </div>
+                {erroCupom ? <p className="mt-1 text-xs font-medium text-rose-700">{erroCupom}</p> : null}
+                {cupomInfo ? (
+                  <p className="mt-1 text-xs font-medium text-emerald-700">
+                    {cupomInfo.pct}% de desconto
+                    {cupomInfo.meses ? " por " + cupomInfo.meses + (cupomInfo.meses === 1 ? " mês" : " meses") : ""}:{" "}
+                    {brl(valorCobrado(planoEscolhido, anual, forma) * (1 - cupomInfo.pct / 100))}
+                    {anual && forma === "PIX" ? " à vista" : " por mês"}
+                  </p>
+                ) : null}
+              </div>
+            )}
 
             {comFidelidade ? (
               <label className="mt-3 flex items-start gap-2 text-xs text-slate-700">

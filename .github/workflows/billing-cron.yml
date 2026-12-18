@@ -56,3 +56,26 @@ jobs:
             echo "::error::A rotina rodou, mas reportou erro no banco."
             exit 1
           fi
+
+      - name: Enviar avisos pendentes
+        if: steps.config.outputs.pronto == 'true'
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          resposta=$(curl -sS -w '\n%{http_code}' -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H 'Content-Type: application/json' \
+            --max-time 60 \
+            "${APP_URL%/}/api/cron/notifications")
+
+          codigo=$(printf '%s' "$resposta" | tail -n1)
+          corpo=$(printf '%s' "$resposta" | sed '$d')
+
+          echo "HTTP $codigo"
+          echo "$corpo"
+
+          if [ "$codigo" != "200" ]; then
+            echo "::error::O envio de avisos respondeu HTTP $codigo."
+            exit 1
+          fi

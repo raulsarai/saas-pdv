@@ -1,4 +1,5 @@
 import { adminClient } from '@/server/supabase-admin';
+import { encerrarDescontosVencidos } from '@/server/modules/admin-cobranca';
 
 async function processar(req: Request) {
   const segredo = process.env.CRON_SECRET;
@@ -20,11 +21,26 @@ async function processar(req: Request) {
     admin.rpc('expirar_periodos', { p_tolerancia_dias: 3 }),
   ]);
 
+  const lembretes = await admin.rpc('billing_enfileirar_lembretes', {
+    p_url: process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? new URL(req.url).origin,
+  });
+
+  let descontos: { encerrados: number; falhas: string[] } = { encerrados: 0, falhas: [] };
+  let erroDescontos: string | null = null;
+
+  try {
+    descontos = await encerrarDescontosVencidos();
+  } catch (erro) {
+    erroDescontos = erro instanceof Error ? erro.message : 'falha nos descontos';
+  }
+
   return Response.json({
-    ok: !trials.error && !periodos.error,
+    ok: !trials.error && !periodos.error && !lembretes.error && !erroDescontos && descontos.falhas.length === 0,
+    descontosEncerrados: descontos.encerrados,
     trialsExpirados: trials.data ?? 0,
     periodosExpirados: periodos.data ?? 0,
-    erros: [trials.error?.message, periodos.error?.message].filter(Boolean),
+    lembretesEnfileirados: lembretes.data ?? 0,
+    erros: [trials.error?.message, periodos.error?.message, lembretes.error?.message, erroDescontos, ...descontos.falhas].filter(Boolean),
   });
 }
 

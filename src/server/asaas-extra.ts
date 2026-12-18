@@ -84,3 +84,11 @@ export async function estornarCobranca(id: string, valor?: number) {
     body: JSON.stringify(valor ? { value: valor } : {}),
   });
 }
+
+// Muda o valor das próximas cobranças (e das pendentes) de uma assinatura existente.
+export async function atualizarValorAssinatura(id: string, valor: number) {
+  return chamar<AssinaturaAsaas>(`/subscriptions/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ value: valor, updatePendingPayments: true }),
+  });
+}

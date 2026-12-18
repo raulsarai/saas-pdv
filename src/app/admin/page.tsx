@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { encerrarSessao } from "@/app/lib/autenticacao";
+import AcaoCobranca from "./AcaoCobranca";
 
 type Cliente = {
   tenant_id: string;
@@ -19,6 +21,8 @@ type Cliente = {
   criado_em: string;
   ultimo_pagamento: string | null;
   inativa_em: string | null;
+  desconto_pct: number;
+  desconto_ate: string | null;
 };
 
 type Metricas = {
@@ -40,7 +44,13 @@ type Lead = {
   ativos: number;
 };
 
-type Dados = { email: string; metricas: Metricas; clientes: Cliente[]; leads: Lead[] };
+type Dados = {
+  email: string;
+  papel?: "admin" | "suporte";
+  metricas: Metricas | null;
+  clientes: Cliente[];
+  leads: Lead[];
+};
 
 const statusRotulo: Record<Cliente["status"], { texto: string; classe: string }> = {
   trialing: { texto: "Em teste", classe: "bg-amber-100 text-amber-800" },
@@ -69,6 +79,10 @@ export default function PainelPlataforma() {
   const [modal, setModal] = useState<{ tipo: "inativar" | "zerar"; cliente: Cliente } | null>(null);
   const [textoModal, setTextoModal] = useState("");
   const [forcarModal, setForcarModal] = useState(false);
+  const [modalCobranca, setModalCobranca] = useState<{
+    tipo: "plano" | "desconto" | "remover";
+    cliente: Cliente;
+  } | null>(null);
 
   const carregar = useCallback(async () => {
     setErro("");
@@ -183,7 +197,7 @@ export default function PainelPlataforma() {
 
   const m = dados.metricas;
 
-  const cartoes = [
+  const cartoes = !m ? [] : [
     { titulo: "MRR", valor: brl(m.mrr), detalhe: "ARR de " + brl(m.arr) },
     { titulo: "Ativas", valor: String(m.ativas), detalhe: "assinaturas pagando" },
     { titulo: "Em teste", valor: String(m.em_trial), detalhe: "14 dias com Scale" },
@@ -199,17 +213,36 @@ export default function PainelPlataforma() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-white/70">LumosPDV</p>
             <h1 className="text-xl font-bold">Administração da plataforma</h1>
-            <p className="text-xs text-white/80">{dados.email}</p>
+            <p className="text-xs text-white/80">
+              {dados.email}
+              {dados.papel === "suporte" ? " · suporte" : ""}
+            </p>
           </div>
-          <button
-            onClick={sair}
-            className="rounded-full bg-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/25"
-          >
-            Sair
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/admin/cobranca"
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-50"
+            >
+              Cobrança
+            </Link>
+            {dados.papel === "suporte" ? null : (
+              <Link
+                href="/admin/cupons"
+                className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-purple-700 hover:bg-purple-50"
+              >
+                Cupons
+              </Link>
+            )}
+            <button
+              onClick={sair}
+              className="rounded-full bg-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/25"
+            >
+              Sair
+            </button>
+          </div>
         </header>
 
-        <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <section className={"grid gap-3 sm:grid-cols-3 lg:grid-cols-6" + (cartoes.length === 0 ? " hidden" : "")}>
           {cartoes.map((cartao) => (
             <div key={cartao.titulo} className="rounded-2xl bg-white p-4 shadow-sm">
               <p className="text-xs text-slate-500">{cartao.titulo}</p>
@@ -276,7 +309,12 @@ export default function PainelPlataforma() {
                         <p className="text-xs text-slate-500">/{cliente.slug}</p>
                       </td>
                       <td className="py-3 pr-3 text-xs text-slate-600">{cliente.email_dono ?? "—"}</td>
-                      <td className="py-3 pr-3 text-slate-700">{nomePlano[cliente.plano] ?? cliente.plano}</td>
+                      <td className="py-3 pr-3 text-slate-700">
+                        {nomePlano[cliente.plano] ?? cliente.plano}
+                        {cliente.desconto_pct > 0 ? (
+                          <p className="text-[11px] font-semibold text-emerald-700">-{cliente.desconto_pct}%</p>
+                        ) : null}
+                      </td>
                       <td className="py-3 pr-3">
                         <span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + selo.classe}>
                           {selo.texto}
@@ -297,12 +335,21 @@ export default function PainelPlataforma() {
                       <td className="py-3 pr-3 text-xs text-slate-600">{dataBr(vencimento)}</td>
                       <td className="py-3 pr-3 text-right font-semibold text-slate-900">{brl(cliente.mrr)}</td>
                       <td className="py-3 pr-3 text-xs text-slate-600">{dataBr(cliente.ultimo_pagamento)}</td>
-                      <td className="relative py-3">
+                      <td className="relative flex items-center gap-2 py-3">
+                        <Link
+                          href={"/admin/lojas/" + cliente.tenant_id}
+                          className="rounded-xl bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
+                        >
+                          Raio-X
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setMenu(menu === cliente.tenant_id ? null : cliente.tenant_id)}
                           disabled={ocupada === cliente.tenant_id}
-                          className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          className={
+                            "rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" +
+                            (dados.papel === "suporte" ? " hidden" : "")
+                          }
                         >
                           {ocupada === cliente.tenant_id ? "..." : "Ações"}
                         </button>
@@ -325,6 +372,27 @@ export default function PainelPlataforma() {
                               className="block w-full px-4 py-2 text-left text-xs font-semibold text-sky-700 hover:bg-sky-50"
                             >
                               Isentar de cobrança
+                            </button>
+                            <div className="my-1 border-t border-slate-100" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMenu(null);
+                                setModalCobranca({ tipo: "plano", cliente });
+                              }}
+                              className="block w-full px-4 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Alterar plano
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMenu(null);
+                                setModalCobranca({ tipo: cliente.desconto_pct > 0 ? "remover" : "desconto", cliente });
+                              }}
+                              className="block w-full px-4 py-2 text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                            >
+                              {cliente.desconto_pct > 0 ? "Remover desconto" : "Aplicar desconto"}
                             </button>
                             <div className="my-1 border-t border-slate-100" />
                             {cliente.inativa_em ? (
@@ -375,7 +443,7 @@ export default function PainelPlataforma() {
           </div>
         </section>
 
-        <section className="rounded-3xl bg-white p-5 shadow-sm">
+        <section className={"rounded-3xl bg-white p-5 shadow-sm" + (dados.papel === "suporte" ? " hidden" : "")}>
           <h2 className="text-base font-bold text-slate-900">Origem dos cadastros</h2>
           <p className="mt-1 text-xs text-slate-500">De onde vieram as lojas e quantas continuam pagando.</p>
 
@@ -409,6 +477,19 @@ export default function PainelPlataforma() {
           </div>
         </section>
       </div>
+      {modalCobranca ? (
+        <AcaoCobranca
+          tipo={modalCobranca.tipo}
+          cliente={modalCobranca.cliente}
+          aoFechar={() => setModalCobranca(null)}
+          aoConcluir={async (mensagem) => {
+            setModalCobranca(null);
+            setAviso(mensagem);
+            await carregar();
+          }}
+        />
+      ) : null}
+
       {modal ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">

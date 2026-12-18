@@ -687,7 +687,9 @@ export async function getAvailability(
   const mapa = await atendeAo(ctx, input.professionalId, input.serviceIds);
   const faixas = await gradeDoDia(ctx, input.professionalId, input.date);
 
-  if (faixas.length === 0) return { horarios: [] };
+  if (faixas.length === 0) {
+    return { horarios: [], motivo: 'sem_grade' };
+  }
 
   const [{ data: config }] = await Promise.all([
     ctx.supabase.from('agenda_settings').select('slot_step_min, min_notice_hours, max_days_ahead').eq('tenant_id', ctx.tenantId).maybeSingle(),
@@ -700,7 +702,9 @@ export async function getAvailability(
   const hoje = diaLocal(new Date());
   const limite = new Date(Date.now() + janela * 86_400_000);
 
-  if (input.date < hoje || new Date(`${input.date}T23:59:59${OFFSET}`) > limite) return { horarios: [] };
+  if (input.date < hoje || new Date(`${input.date}T23:59:59${OFFSET}`) > limite) {
+    return { horarios: [], motivo: 'fora_janela' };
+  }
 
   const base = new Date(`${input.date}T00:00:00${OFFSET}`);
   const diaInteiroInicio = base;
@@ -734,7 +738,7 @@ export async function getAvailability(
     }
   }
 
-  return { horarios: [...new Set(horarios)].sort() };
+  return { horarios: [...new Set(horarios)].sort(), motivo: null };
 }
 
 export async function getWaitlist(ctx: AuthContext) {

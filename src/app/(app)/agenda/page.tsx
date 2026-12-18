@@ -230,7 +230,17 @@ export default function AgendaPage() {
     fetch(`/api/v1/agenda/availability?date=${form.date}&professionalId=${form.professionalId}&serviceIds=${form.serviceIds.join(",")}`, { cache: "no-store" })
       .then((resposta) => resposta.json())
       .then((corpo) => {
-        if (!cancelado) setHorarios((corpo?.horarios ?? []) as string[]);
+        if (cancelado) return;
+
+        setHorarios((corpo?.horarios ?? []) as string[]);
+
+        if (corpo?.motivo === 'sem_grade') {
+          setErro("Este profissional não tem horário cadastrado para este dia da semana. Ajuste a grade de trabalho para liberar horários.");
+        } else if (corpo?.motivo === 'fora_janela') {
+          setErro("Esta data está fora da janela de agendamento configurada.");
+        } else {
+          setErro("");
+        }
       })
       .catch(() => {
         if (!cancelado) setHorarios([]);

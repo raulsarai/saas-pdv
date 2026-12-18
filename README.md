@@ -1,35 +1,25 @@
-# Etapa 5B: relatórios avançados
+# Correção: disponibilidade vazia com explicação
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-5b.zip -d .
+unzip -o ~/Downloads/lumos-fix-agenda-grade.zip -d .
+
+node scripts/explicar-grade-vazia.mjs
 
 npm run build
 ```
 
-Não há migration. Tudo é leitura.
+## O que muda
 
-## Como usar
+- O servidor devolve `motivo: sem_grade` quando o profissional não tem faixa de horário no dia.
+- Devolve `motivo: fora_janela` quando a data está fora do limite de agendamento.
+- A tela mostra uma mensagem clara em vez de lista vazia sem explicação.
 
-Abra `/relatorios/avancado`. Escolha 7, 30, 90 ou 180 dias.
+## Por que importa
 
-## O que entra
+Há 5 profissionais ativos e apenas 5 registros de grade no banco. Sem essa mensagem, a agenda parece quebrada quando o problema é configuração.
 
-- Faturamento, número de vendas, ticket médio e variação contra o período anterior.
-- CMV em valor e percentual, lucro bruto e margem.
-- Perdas de estoque e comissões do período.
-- Curva ABC com classe A, B ou C por produto.
-- Rota `GET /api/v1/reports/advanced`, restrita a dono e gerente.
+## Nada mais é alterado
 
-## Regras
-
-- Plano Essencial recebe `PLAN_REQUIRED`.
-- Vendas canceladas ficam fora dos totais.
-- O comparativo usa janelas do mesmo tamanho, imediatamente antes.
-- A curva ABC considera até 100 produtos, ordenados por faturamento.
-
-## Limitações
-
-- A leitura traz até 5.000 vendas e 10.000 itens por consulta. Lojas muito grandes podem precisar de agregação no banco.
-- A curva usa o nome do produto como chave. Dois cadastros com o mesmo nome aparecem somados.
+Sem migration. O fluxo de criação, status e faturamento continua igual.

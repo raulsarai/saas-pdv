@@ -1,32 +1,35 @@
-# Etapa 5A: hardening
+# Etapa 5B: relatórios avançados
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-5a.zip -d .
-
-npx supabase db push
-
-node scripts/aplicar-hardening.mjs
+unzip -o ~/Downloads/lumos-etapa-5b.zip -d .
 
 npm run build
 ```
 
+Não há migration. Tudo é leitura.
+
+## Como usar
+
+Abra `/relatorios/avancado`. Escolha 7, 30, 90 ou 180 dias.
+
 ## O que entra
 
-1. `restricted_professional_id` passa a usar `search_path = ''`, igual ao resto do projeto.
-2. O seletor de vendedor some para o perfil caixa, usando a nova rota `/api/v1/me`.
-3. Finalizar com pagamentos abaixo do total é bloqueado antes de chamar o servidor.
-4. O troco deixa de entrar no valor pago: a sobra é descontada da última forma e o banco recebe exatamente o total.
+- Faturamento, número de vendas, ticket médio e variação contra o período anterior.
+- CMV em valor e percentual, lucro bruto e margem.
+- Perdas de estoque e comissões do período.
+- Curva ABC com classe A, B ou C por produto.
+- Rota `GET /api/v1/reports/advanced`, restrita a dono e gerente.
 
-## Por que o troco importava
+## Regras
 
-O banco exige que a soma dos pagamentos seja igual ao total. Antes, quem recebia R$ 100 em dinheiro numa venda de R$ 87,90 enviava 100 e a venda era recusada. Agora o PDV envia 87,90 e o troco fica fora do registro, como deve ser.
+- Plano Essencial recebe `PLAN_REQUIRED`.
+- Vendas canceladas ficam fora dos totais.
+- O comparativo usa janelas do mesmo tamanho, imediatamente antes.
+- A curva ABC considera até 100 produtos, ordenados por faturamento.
 
-## Conferência
+## Limitações
 
-1. Como caixa, o seletor de vendedor não aparece.
-2. Como dono, aparece.
-3. Venda de R$ 50 com Pix de 30 e dinheiro de 20 fecha normalmente.
-4. Venda de R$ 50 com Pix de 30 e dinheiro de 100 registra 50 no total e mostra troco de 80 no modal.
-5. Venda de R$ 50 com apenas Pix de 30 é bloqueada com mensagem clara.
+- A leitura traz até 5.000 vendas e 10.000 itens por consulta. Lojas muito grandes podem precisar de agregação no banco.
+- A curva usa o nome do produto como chave. Dois cadastros com o mesmo nome aparecem somados.

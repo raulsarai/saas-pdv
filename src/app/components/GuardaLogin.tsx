@@ -750,7 +750,7 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
   const [login, setLogin] = useState<ConfigLogin | null>(null);
   const caminhoAtual = usePathname();
   const rotaPublica =
-    ["/recuperar-senha", "/redefinir-senha"].includes(caminhoAtual) ||
+    ["/recuperar-senha", "/redefinir-senha", "/cadastro", "/termos", "/privacidade"].includes(caminhoAtual) ||
     ["/catalogo", "/agendar", "/agendamento"].some(
       (base) => caminhoAtual === base || caminhoAtual.startsWith(`${base}/`),
     );

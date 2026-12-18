@@ -1,45 +1,43 @@
-# Pacote 1: base de cobrança (banco)
+# Pacote 2: cadastro, escolha de plano, termos e privacidade
+
+Requer o pacote 1 (`lumos-billing-base.zip`) já aplicado: o cadastro usa a função `criar_conta_loja`.
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-billing-base.zip -d .
+unzip -o ~/Downloads/lumos-cadastro.zip -d .
+
+python3 scripts/aplicar-cadastro.py
 
 npx supabase db push
 
 npm run build
 ```
 
-## Depois do push: registre você como administrador da plataforma
+O script só troca uma linha do `GuardaLogin.tsx` e para sem alterar nada se não achar o trecho.
 
-No SQL Editor do Supabase, troque o e-mail e rode uma vez:
+## O que entra
 
-```sql
-insert into public.platform_admins (user_id)
-select id from auth.users where lower(email) = lower('SEU-EMAIL-AQUI')
-on conflict do nothing;
-```
+| Caminho | Função |
+| --- | --- |
+| `/cadastro` | Formulário: nome, loja, e-mail, WhatsApp, senha e aceite. Cria a conta, entra sozinho e vai para a escolha de plano |
+| `/escolher-plano` | Três planos, mensal ou anual, preços lidos do banco |
+| `/termos` e `/privacidade` | Rascunhos com as regras combinadas |
+| `/api/public/cadastro` | Cria usuário, loja, trial e aceite; desfaz o usuário se a loja falhar |
+| `/api/public/planos` | Planos e destaques para a tela |
+| `/api/v1/assinatura/plano-trial` | Grava o plano escolhido durante o trial |
 
-## O que esta migration cria
+## Antes de publicar
 
-- `platform_admins` e `is_platform_admin()`.
-- `billing_invoices`, com RLS: o dono da loja lê as próprias faturas e o admin lê todas.
-- Colunas novas em `subscriptions` (forma de pagamento, fidelidade, inadimplência, cancelamento) e em `tenants` (dono, aceite dos termos, origem).
-- `calcular_preco_plano(plano, ciclo, forma)`: fonte única de preço.
-- `calcular_cancelamento` e `registrar_cancelamento`: arrependimento de 7 dias, devolução do desconto no cartão anual e reembolso proporcional no PIX anual.
-- `registrar_fatura`, para o webhook gravar cada cobrança.
-- `criar_conta_loja`, para o cadastro: gera o endereço da loja, cria o tenant e o vínculo de dono e grava o aceite dos termos.
-- `expirar_trials`, para o cron marcar trials vencidos sem assinatura.
-- `admin_clientes` e `admin_metricas`, para o painel.
+Preencha os campos `[PREENCHER]` em `src/app/lib/legal.ts` (razão social, CNPJ, e-mail, foro). Peça a revisão de um advogado nos dois textos.
 
-## Correção de segurança incluída
+## Teste no navegador
 
-`provisionar_tenant` devolvia a loja existente quando o endereço já estava em uso e adicionava quem chamou como dono dela. Agora ela só roda com service_role, e `criar_conta_loja` nunca reutiliza endereço.
+1. Abra `http://localhost:3000/cadastro?plano=pro` numa janela anônima.
+2. Crie uma conta de teste. Você deve cair em `/escolher-plano` já logado.
+3. Escolha um plano. Você deve ir para `/dashboard`.
+4. Confira no Supabase: `tenants` (dono, termos, WhatsApp) e `subscriptions` (`trialing`, 14 dias, `plan_chosen_at`).
 
-## O que NÃO muda ainda
+## Link da landing page
 
-Nenhuma tela e nenhum código do app. As próximas etapas usam estas funções:
-
-- 2: tela de cadastro e escolha de plano.
-- 3: checkout (PIX e cartão), webhook gravando faturas e cancelamento.
-- 4: painel `/admin` e cron de trials.
+O botão da landing deve apontar para `https://app.SEU-DOMINIO/cadastro`, podendo levar `?plano=pro` e parâmetros `utm_`.

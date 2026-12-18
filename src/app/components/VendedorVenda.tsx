@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { MembroEquipe } from "./DescontoFuncionario";
 
 type Props = {
@@ -10,7 +11,25 @@ type Props = {
 };
 
 export default function VendedorVenda({ membros, vendedorId, aoAlterar, ativo }: Props) {
+  const [papel, setPapel] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    fetch("/api/v1/me", { cache: "no-store" })
+      .then((resposta) => (resposta.ok ? resposta.json() : null))
+      .then((corpo) => {
+        if (!cancelado && corpo?.role) setPapel(corpo.role);
+      })
+      .catch(() => null);
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
   if (!ativo) return null;
+  if (papel === "cashier") return null;
 
   const equipe = membros.filter((item) => item.papel !== "owner");
 

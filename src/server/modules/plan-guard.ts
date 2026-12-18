@@ -61,7 +61,7 @@ export function calcularPlano(linha: LinhaAssinatura | null): Plano {
   if (linha.status === 'trialing') {
     const fim = linha.trial_ends_at ? new Date(linha.trial_ends_at).getTime() : 0;
 
-    return fim > agora ? 'pro' : 'essencial';
+    return fim > agora ? 'scale' : 'essencial';
   }
 
   if (linha.status === 'canceled' && linha.current_period_end) {

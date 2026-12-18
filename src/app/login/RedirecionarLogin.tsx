@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { carregarSessaoAsync } from "../lib/autenticacao";
 
 export default function RedirecionarLogin() {
   const router = useRouter();
@@ -13,9 +14,16 @@ export default function RedirecionarLogin() {
       !pedido.startsWith("//") &&
       !pedido.startsWith("/login")
         ? pedido
-        : "/dashboard";
+        : "";
 
-    router.replace(seguro);
+    if (seguro) {
+      router.replace(seguro);
+      return;
+    }
+
+    carregarSessaoAsync().then((sessao) => {
+      router.replace(sessao?.plataforma ? "/admin" : "/dashboard");
+    });
   }, [router]);
 
   return null;

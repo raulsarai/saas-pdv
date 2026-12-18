@@ -19,8 +19,8 @@ export default function FaixaTeste() {
   const texto = encerrado
     ? "Seu período de teste terminou."
     : dias === 1
-      ? "Você está no período de teste · resta 1 dia."
-      : `Você está no período de teste · restam ${dias} dias.`;
+      ? "Teste grátis com todos os recursos do Scale · resta 1 dia."
+      : `Teste grátis com todos os recursos do Scale · restam ${dias} dias.`;
 
   return (
     <p

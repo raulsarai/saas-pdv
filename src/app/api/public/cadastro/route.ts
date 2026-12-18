@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { supabaseAdmin } from '@/server/admin';
 import { ipDaRequisicao, limitar } from '@/server/modules/public-rate-limit';
+import { normalizarTelefone } from '@/server/modules/whatsapp';
 import { TERMOS_VERSAO } from '@/app/lib/legal';
 
 const origemSchema = z
@@ -14,11 +15,26 @@ const origemSchema = z
   .optional();
 
 const cadastroSchema = z.object({
+  nomeLoja: z.string().trim().min(2, 'Informe o nome da loja.').max(60),
+  tipoNegocio: z.enum(['comercio', 'servico', 'ambos']),
+  ramo: z.string().trim().min(1, 'Escolha o ramo.').max(40),
+
   nome: z.string().trim().min(3, 'Informe seu nome completo.').max(120),
+  cep: z.string().trim().max(12),
+  rua: z.string().trim().min(2, 'Informe a rua.').max(120),
+  numero: z.string().trim().min(1, 'Informe o número.').max(20),
+  bairro: z.string().trim().max(80).optional().default(''),
+  cidade: z.string().trim().min(2, 'Informe a cidade.').max(80),
+  uf: z.string().trim().length(2, 'Informe o estado.'),
+
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(160),
   senha: z.string().min(8, 'A senha precisa ter pelo menos 8 caracteres.').max(72),
-  nomeLoja: z.string().trim().min(2, 'Informe o nome da loja.').max(60),
+
   whatsapp: z.string().trim().max(30),
+
+  origemLead: z.enum(['instagram', 'facebook', 'google', 'youtube', 'tiktok', 'whatsapp', 'indicacao', 'evento', 'outro']),
+  origemDetalhe: z.string().trim().max(120).optional().default(''),
+
   plano: z.enum(['essencial', 'pro', 'scale']).default('essencial'),
   aceiteTermos: z.literal(true, { message: 'É necessário aceitar os Termos de Uso e a Política de Privacidade.' }),
   website: z.string().optional(),
@@ -33,8 +49,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const corpo = await req.json().catch(() => null);
-  const parsed = cadastroSchema.safeParse(corpo);
+  const parsed = cadastroSchema.safeParse(await req.json().catch(() => null));
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -49,10 +64,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Não foi possível concluir o cadastro.' }, { status: 400 });
   }
 
-  const whatsapp = dados.whatsapp.replace(/\D/g, '');
+  const telefone = normalizarTelefone(dados.whatsapp);
 
-  if (whatsapp.length < 10 || whatsapp.length > 13) {
-    return NextResponse.json({ message: 'Informe um WhatsApp válido, com DDD.' }, { status: 422 });
+  if (!/^55\d{2}9\d{8}$/.test(telefone)) {
+    return NextResponse.json({ message: 'Informe um celular válido, com DDD.' }, { status: 422 });
   }
 
   const admin = supabaseAdmin();
@@ -61,7 +76,7 @@ export async function POST(req: Request) {
     email: dados.email,
     password: dados.senha,
     email_confirm: true,
-    user_metadata: { name: dados.nome, whatsapp },
+    user_metadata: { name: dados.nome, phone: telefone },
   });
 
   if (usuarioError || !criado?.user) {
@@ -104,10 +119,30 @@ export async function POST(req: Request) {
 
   const resultado = loja as { tenant_id: string; slug: string };
 
-  await admin
+  const { error: perfilError } = await admin
     .from('tenants')
-    .update({ phone: whatsapp, email: dados.email })
+    .update({
+      email: dados.email,
+      phone: telefone,
+      owner_name: dados.nome,
+      business_type: dados.tipoNegocio,
+      business_segment: dados.ramo,
+      referral_source: dados.origemLead,
+      referral_detail: dados.origemDetalhe || null,
+      zip_code: dados.cep.replace(/\D/g, ''),
+      street: dados.rua,
+      street_number: dados.numero,
+      neighborhood: dados.bairro || null,
+      city: dados.cidade,
+      state: dados.uf.toUpperCase(),
+    })
     .eq('id', resultado.tenant_id);
+
+  if (perfilError) {
+    console.error(
+      JSON.stringify({ level: 'ERROR', where: 'cadastro.perfil', message: perfilError.message })
+    );
+  }
 
   return NextResponse.json({ ok: true, slug: resultado.slug }, { status: 201 });
 }

@@ -95,7 +95,13 @@ export default function ListaPlano({ plano, planos }: { plano: PlanoCard; planos
         {id === "essencial" ? <li>Relatórios dos últimos 12 meses</li> : null}
         {id === "pro" ? <li>Histórico completo nos relatórios</li> : null}
         {id === "essencial" ? <li>Precificação pela margem real</li> : null}
-        {id === "essencial" ? <li>Suporte por WhatsApp</li> : null}
+        <li className={id === "scale" ? "font-semibold text-purple-700" : undefined}>
+          {id === "essencial"
+            ? "Suporte por WhatsApp"
+            : id === "pro"
+              ? "Suporte por WhatsApp com prioridade"
+              : "Suporte por WhatsApp com prioridade máxima: seu atendimento fura a fila"}
+        </li>
       </ul>
 
       {total > 0 ? (

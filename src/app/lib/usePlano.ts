@@ -8,6 +8,7 @@ type Status = "trialing" | "active" | "past_due" | "canceled" | "exempt";
 type Resposta = {
   assinatura?: {
     plano?: { id?: string };
+    planoEscolhido?: string;
     status?: Status;
     trialFim?: string | null;
     periodoFim?: string | null;
@@ -28,7 +29,7 @@ function comoPlano(valor: unknown): Plano {
 
 export function calcularEstado(dados: Resposta): Estado {
   const a = dados.assinatura;
-  const contratado = comoPlano(a?.plano?.id);
+  const contratado = comoPlano(a?.planoEscolhido ?? a?.plano?.id);
   const agora = Date.now();
   const trialAtivo =
     a?.status === "trialing" && a.trialFim ? new Date(a.trialFim).getTime() > agora : false;
@@ -40,7 +41,7 @@ export function calcularEstado(dados: Resposta): Estado {
   if (a?.status === "active" || a?.status === "exempt" || a?.status === "past_due") {
     plano = contratado;
   } else if (trialAtivo) {
-    plano = "pro";
+    plano = "scale";
   } else if (cancelamentoVigente) {
     plano = contratado;
   }

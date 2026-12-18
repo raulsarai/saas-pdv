@@ -750,7 +750,7 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
   const [login, setLogin] = useState<ConfigLogin | null>(null);
   const caminhoAtual = usePathname();
   const rotaPublica =
-    ["/recuperar-senha", "/redefinir-senha", "/cadastro", "/termos", "/privacidade"].includes(caminhoAtual) ||
+    ["/recuperar-senha", "/redefinir-senha", "/cadastro", "/termos", "/privacidade", "/verificar-email"].includes(caminhoAtual) ||
     ["/catalogo", "/agendar", "/agendamento"].some(
       (base) => caminhoAtual === base || caminhoAtual.startsWith(`${base}/`),
     );
@@ -792,7 +792,7 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
     });
 
     carregarSessaoAsync().then(async (atual) => {
-      if (atual) {
+      if (atual && !atual.plataforma) {
         try {
           if (!localStorage.getItem(storageKeys.config)) await preaquecerConfig(atual.lojaNome);
         } catch {
@@ -879,6 +879,11 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
         login={login}
         slugLoja={slugLoja}
         aoEntrar={async (nova) => {
+          if (nova.plataforma) {
+            window.location.assign("/admin");
+            return;
+          }
+
           // deixa as configurações da loja prontas e recarrega, sem mostrar o tema padrão
           await preaquecerConfig(nova.lojaNome);
           window.location.reload();
@@ -893,7 +898,7 @@ export default function GuardaLogin({ children }: { children: ReactNode }) {
 
       <div className="fixed bottom-4 right-4 z-40 flex items-center gap-3 rounded-full bg-white/95 py-1.5 pl-4 pr-1.5 text-xs shadow-lg ring-1 ring-slate-200 backdrop-blur">
         <span className="max-w-[170px] truncate font-medium text-slate-600">
-          {sessao?.email} • {identificarTenant()}
+          {sessao?.email} • {sessao?.plataforma ? "Plataforma" : identificarTenant()}
         </span>
         <button
           onClick={sair}

@@ -8,6 +8,7 @@ export type Sessao = {
   tenantId: string;
   role?: MemberRole;
   lojaNome?: string;
+  plataforma?: boolean;
   criadaEm: number;
 };
 
@@ -51,6 +52,8 @@ type ConfigTema = {
 
 const CHAVE_CONFIG = "beleza-config-v6";
 
+let lojaInativa = false;
+
 export function identificarTenant(): string {
   if (typeof window === "undefined") return "demo";
 
@@ -67,7 +70,26 @@ async function buscarContextoAutenticado(email: string, nomePadrao: string): Pro
   try {
     const resposta = await fetch("/api/v1/auth/me", { cache: "no-store" });
 
-    if (!resposta.ok) return null;
+    if (!resposta.ok) {
+      const corpoErro = await resposta.clone().json().catch(() => null);
+
+      if (corpoErro?.code === "TENANT_INACTIVE") {
+        lojaInativa = true;
+        return null;
+      }
+
+      const plataforma = await fetch("/api/v1/auth/plataforma", { cache: "no-store" });
+
+      if (!plataforma.ok) return null;
+
+      return {
+        email,
+        nome: nomePadrao || email,
+        tenantId: "",
+        plataforma: true,
+        criadaEm: Date.now(),
+      };
+    }
 
     const dados = (await resposta.json()) as {
       userId: string;
@@ -95,6 +117,8 @@ export async function autenticar(
 ): Promise<ResultadoLogin> {
   const supabase = createClient();
   const emailNormalizado = email.trim().toLowerCase();
+
+  lojaInativa = false;
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email: emailNormalizado,
@@ -156,9 +180,14 @@ export async function autenticar(
     nome
   );
 
-  if (!sessao || !sessao.tenantId) {
+  if (!sessao || (!sessao.tenantId && !sessao.plataforma)) {
     await supabase.auth.signOut();
-    return { ok: false, erro: "Usuário sem loja vinculada." };
+    return {
+      ok: false,
+      erro: lojaInativa
+        ? "Esta conta está desativada. Fale com o suporte."
+        : "Usuário sem loja vinculada.",
+    };
   }
 
   return { ok: true, sessao };

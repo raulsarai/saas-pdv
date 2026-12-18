@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import { withPlatformAdmin } from '@/server/http/with-platform-admin';
+import { ApiError } from '@/server/http/api-error';
+
+const schema = z.object({
+  tenantId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Loja inválida.'),
+  acao: z.enum(['estender_trial', 'isentar', 'inativar', 'reativar', 'zerar']),
+  dias: z.number().int().min(1).max(365).optional(),
+  motivo: z.string().trim().max(300).optional(),
+  confirmacao: z.string().trim().max(80).optional(),
+  forcar: z.boolean().optional(),
+});
+
+export const POST = withPlatformAdmin(async (req, ctx) => {
+  const entrada = schema.safeParse(await req.json().catch(() => null));
+
+  if (!entrada.success) {
+    return Response.json(
+      { code: 'VALIDATION_ERROR', message: entrada.error.issues[0]?.message ?? 'Dados inválidos.' },
+      { status: 422 }
+    );
+  }
+
+  const { tenantId, acao, dias, motivo, confirmacao, forcar } = entrada.data;
+
+  if (acao === 'estender_trial') {
+    const { data, error } = await ctx.supabase.rpc('admin_estender_trial', {
+      p_tenant_id: tenantId,
+      p_dias: dias ?? 14,
+    });
+
+    if (error) throw new ApiError(400, 'ADMIN_ACTION_FAILED', error.message);
+
+    return Response.json({ ok: true, trialFim: data });
+  }
+
+  if (acao === 'isentar') {
+    const { error } = await ctx.supabase.rpc('admin_isentar', { p_tenant_id: tenantId });
+
+    if (error) throw new ApiError(400, 'ADMIN_ACTION_FAILED', error.message);
+
+    return Response.json({ ok: true });
+  }
+
+  if (acao === 'inativar') {
+    const { error } = await ctx.supabase.rpc('admin_inativar_loja', {
+      p_tenant_id: tenantId,
+      p_motivo: motivo ?? null,
+    });
+
+    if (error) throw new ApiError(400, 'ADMIN_ACTION_FAILED', error.message);
+
+    return Response.json({ ok: true });
+  }
+
+  if (acao === 'reativar') {
+    const { error } = await ctx.supabase.rpc('admin_reativar_loja', { p_tenant_id: tenantId });
+
+    if (error) throw new ApiError(400, 'ADMIN_ACTION_FAILED', error.message);
+
+    return Response.json({ ok: true });
+  }
+
+  const { data, error } = await ctx.supabase.rpc('admin_zerar_dados', {
+    p_tenant_id: tenantId,
+    p_confirmacao: confirmacao ?? '',
+    p_forcar: forcar === true,
+  });
+
+  if (error) throw new ApiError(400, 'ADMIN_ACTION_FAILED', error.message);
+
+  return Response.json({ ok: true, apagados: data });
+});

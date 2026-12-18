@@ -59,7 +59,7 @@ export function withAuth<TParams = Record<string, string>>(
 
       let query = supabase
         .from('tenant_members')
-        .select('tenant_id, role')
+        .select('tenant_id, role, tenants(inactive_at)')
         .eq('user_id', user.id)
         .order('created_at', { ascending: true });
 
@@ -75,6 +75,19 @@ export function withAuth<TParams = Record<string, string>>(
       }
 
       const role = membership.role as MemberRole;
+
+      const lojaRelacionada = (
+        membership as {
+          tenants?: { inactive_at: string | null } | { inactive_at: string | null }[] | null;
+        }
+      ).tenants;
+      const inativaEm = Array.isArray(lojaRelacionada)
+        ? lojaRelacionada[0]?.inactive_at
+        : lojaRelacionada?.inactive_at;
+
+      if (inativaEm) {
+        throw new ApiError(403, 'TENANT_INACTIVE', 'Esta conta está desativada. Fale com o suporte.');
+      }
 
       if (!allowedRoles.includes(role)) {
         throw new ApiError(403, 'FORBIDDEN', 'Permissão insuficiente para esta ação.');

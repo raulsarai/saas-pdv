@@ -34,7 +34,7 @@ export default function PrivacidadePage() {
 
         <Secao titulo="3. Quais dados coletamos">
           <p>
-            Cadastro (nome, e-mail, WhatsApp, nome da loja), dados da loja e de seus clientes, vendas, estoque e
+            Cadastro (nome, e-mail, celular, nome, ramo e endereço da loja, e como você conheceu o serviço), dados da loja e de seus clientes, vendas, estoque e
             agenda, dados de cobrança (CPF ou CNPJ e histórico de pagamentos), registros de acesso e de auditoria, e a
             origem do cadastro, como campanhas de divulgação.
           </p>

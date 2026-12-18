@@ -57,6 +57,8 @@ import { assinaturaCanonica, produtosMudaram } from "../lib/assinatura";
 import { configLoginPadrao } from "../lib/configLogin";
 import { confirmar as confirmarDialogo, avisar as avisarDialogo } from "../lib/dialogo";
 
+export type PagamentoVenda = { method: FormaPagamento; amount: number };
+
 export type Aba =
   | "produtos"
   | "categorias"
@@ -134,6 +136,7 @@ function useLogicaDados() {
   const [clientes, setClientes] = useState<{ id: string; nome: string; telefone: string }[]>([]);
   const [cliente, setCliente] = useState("");
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>("Pix");
+  const [pagamentos, setPagamentos] = useState<PagamentoVenda[]>([]);
   const [desconto, setDesconto] = useState(0);
   const [descontoFuncionario, setDescontoFuncionario] = useState(0);
   const [cortesia, setCortesia] = useState(false);
@@ -2765,6 +2768,7 @@ function useLogicaDados() {
       setCashbackValor(0);
       setCashbackDisponivel(0);
       setFormaPagamento(config.comercial.formaPagamentoPadrao);
+        setPagamentos([]);
       chaveVenda.current = "";
     } catch (erro) {
       setErroPdv(
@@ -2970,6 +2974,8 @@ function useLogicaDados() {
     clientes,
     formaPagamento,
     setFormaPagamento,
+    pagamentos,
+    setPagamentos,
     desconto,
     setDesconto,
     descontoFuncionario,

@@ -1,53 +1,40 @@
-# Etapa 3: fonte única e paridade testada
+# Etapa 4A: vários pagamentos na mesma venda
 
 ```bash
 cd ~/precificacao-beleza
 
-unzip -o ~/Downloads/lumos-etapa-3.zip -d .
+unzip -o ~/Downloads/lumos-etapa-4a.zip -d .
 
-npx supabase db push
-
-npm run test
+node scripts/aplicar-pagamentos-multiplos.mjs
 
 npm run build
 ```
 
-## O que a etapa entrega
+Não há migration. O backend já aceitava uma lista de pagamentos; era a tela que enviava um só.
 
-- Migration que corrige a paridade: `cli.completo` passa a ser Pro, como diz a matriz.
-- Limites de produtos, fotos e operadores reafirmados no banco, iguais aos de `planos.ts`.
-- `scripts/gerar-plano-recursos.mjs`, que gera a migration de `plano_recursos` a partir do código. Fim das duas listas escritas à mão.
-- `tests/planos-paridade.test.ts`, com testes locais e testes contra o banco.
+## O que entra
 
-## Como usar o gerador
+- `src/app/components/PagamentosVenda.tsx`: botão flutuante "Dividir pagamento" com modal para somar formas, ver falta e troco.
+- Script que liga o componente ao PDV e ao provedor de dados, sem reescrever os arquivos inteiros.
 
-```bash
-node scripts/gerar-plano-recursos.mjs > supabase/migrations/20261219000000_plano_recursos.sql
-```
+## Como funciona
 
-O script lê `RECURSOS` de `src/app/lib/planos.ts`, monta o `insert ... on conflict` e apaga do banco o recurso que não existe mais no código. A área de cada recurso vem do prefixo, então `pdv.cashback` entra como `pdv`.
+- Sem divisão, a venda sai como hoje, na forma escolhida no carrinho.
+- Com divisão, o PDV envia a lista e o banco valida a soma contra o total.
+- O botão só aparece com `pdv.multi_pagamento`, carrinho cheio e sem cortesia.
+- Depois de finalizar, a divisão é limpa sozinha.
 
-## Testes locais (sempre rodam)
+## O que o script altera
 
-- Todo recurso tem plano válido e nome com mais de dois caracteres.
-- O recurso libera no plano mínimo e em todos acima, e só neles.
-- Os limites crescem de Essencial para Pro, e Scale é ilimitado em produtos e clientes.
+No `DadosProvider.tsx`: cria o tipo `PagamentoVenda`, o estado `pagamentos`, troca a lista fixa de um pagamento pela lista real, limpa após a venda e expõe no contexto.
 
-## Testes contra o banco (opcionais)
+No `pdv/page.tsx`: importa o componente, lê o estado e monta o botão.
 
-Rodam só com `SUPABASE_TEST_URL` e `SUPABASE_TEST_SERVICE_ROLE_KEY` definidos:
+Cada alteração usa uma âncora exata. Se alguma não existir, o script para sem gravar nada.
 
-```bash
-export SUPABASE_TEST_URL="https://SEU-PROJETO.supabase.co"
-export SUPABASE_TEST_SERVICE_ROLE_KEY="SUA-SERVICE-KEY"
-```
+## Conferência depois do build
 
-Eles comparam `plano_recursos`, `plano_limites` e `plans.limite_operadores` com o código e falham listando o recurso que diverge.
-
-## Mudança de comportamento
-
-`cli.completo` deixa de ser liberado no Essencial. É a correção que alinha o código à matriz: no Essencial o cadastro de cliente é o rápido, com nome e telefone. Quem usa a edição completa no Essencial passa a ver o bloqueio do Pro.
-
-## Fora do escopo
-
-A coluna `plans.modulos` continua desatualizada e sem uso pelo bloqueio. Nada no fluxo depende dela.
+1. No Pro ou Scale, monte um carrinho e clique em "Dividir pagamento".
+2. Adicione Pix de 50 e Dinheiro do resto.
+3. Finalize e confira o cupom com as duas formas.
+4. No Essencial, o botão não deve aparecer.
